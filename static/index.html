@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>题库服务</title>
+  <style>
+    :root { color-scheme:light; --bg:#f2f6f4; --card:#fff; --text:#24352f; --muted:#52665e; --line:#d3e0db; --accent:#0f766e; --blue:#0369a1; --red:#b42318; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(circle at 10% -5%,rgba(20,184,166,.09),transparent 30rem),var(--bg); color:var(--text); font:17px/1.65 -apple-system,BlinkMacSystemFont,"Segoe UI","HarmonyOS Sans SC","Microsoft YaHei",sans-serif; }
+    button,input { font:inherit; }
+    .wrap { width:min(1060px,calc(100% - 32px)); margin:auto; }
+    header { padding:44px 0 23px; }
+    .eyebrow { color:var(--accent); font:750 13px/1.4 "JetBrains Mono",Consolas,monospace; letter-spacing:.13em; }
+    h1 { margin:8px 0; font-size:clamp(30px,5vw,44px); }
+    h2 { margin:28px 0 14px; font-size:23px; }
+    p { margin:9px 0; }
+    .muted { color:var(--muted); }
+    .import-panel,.quiz-card { border:1px solid var(--line); border-radius:15px; background:var(--card); box-shadow:0 12px 36px rgba(37,66,56,.08); }
+    .import-panel { padding:22px; }
+    .drop-zone { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:15px; padding:20px; border:2px dashed #8eb8a8; border-radius:12px; background:#f4faf7; }
+    .drop-zone.dragging { border-color:var(--accent); background:#e4f4ed; }
+    .drop-zone strong { color:#125d55; }
+    .file-input { max-width:100%; color:#40574f; }
+    button,.button { display:inline-flex; align-items:center; justify-content:center; min-height:43px; padding:9px 16px; border:0; border-radius:9px; cursor:pointer; font-weight:750; text-decoration:none; }
+    .primary { background:var(--accent); color:#fff; }
+    .secondary { border:1px solid #bfd2ca; background:#fff; color:var(--text); }
+    .danger { border:1px solid #e5b5ae; background:#fff7f5; color:var(--red); }
+    button:disabled { cursor:wait; opacity:.65; }
+    button:focus-visible,a:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
+    .status { min-height:28px; color:#176b52; font-size:15px; }
+    details { margin-top:13px; color:var(--muted); font-size:15px; }
+    summary { color:var(--blue); cursor:pointer; }
+    code { padding:2px 5px; border-radius:4px; background:#eaf3ef; color:#03684c; font-family:"JetBrains Mono",Consolas,monospace; }
+    .stats { display:flex; flex-wrap:wrap; gap:9px; margin-top:18px; }
+    .stat { padding:7px 12px; border:1px solid var(--line); border-radius:99px; background:#fff; color:#40574f; font-size:14px; }
+    .quiz-list { display:grid; gap:15px; margin-bottom:45px; }
+    .quiz-card { padding:20px; }
+    .card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:15px; }
+    .card-head h3 { margin:0; font-size:20px; }
+    .quiz-id { color:var(--muted); font:13px "JetBrains Mono",Consolas,monospace; }
+    .description { color:#40574f; }
+    .meta { display:flex; flex-wrap:wrap; gap:7px 15px; margin:12px 0; color:var(--muted); font-size:14px; }
+    .progress-track { height:8px; overflow:hidden; border-radius:99px; background:#dce8e3; }
+    .progress-bar { height:100%; border-radius:inherit; background:#0f766e; }
+    .progress-text { margin:6px 0 13px; color:#40574f; font-size:14px; }
+    .actions { display:flex; flex-wrap:wrap; gap:9px; }
+    .empty { padding:30px; border:1px dashed #a9c2b8; border-radius:12px; color:var(--muted); text-align:center; }
+    footer { padding:0 0 35px; color:var(--muted); font-size:13px; text-align:center; }
+    @media(max-width:650px) { .wrap{width:calc(100% - 20px)} .card-head{display:block} .drop-zone{padding:15px} }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="eyebrow">QUIZ HUB · ZIP + SQLITE</div>
+      <h1>题库服务</h1>
+      <p class="muted">导入一次，持续保留。选择、填空、简答、动手实操共用同一练习页面，答题进度保存在服务端。</p>
+      <div class="stats"><span class="stat" id="quizTotal">题库 0</span><span class="stat" id="questionTotal">题目 0</span><span class="stat">数据持久化：SQLite</span></div>
+    </header>
+
+    <section class="import-panel" aria-labelledby="importTitle">
+      <h2 id="importTitle" style="margin-top:0">导入题目 ZIP</h2>
+      <div class="drop-zone" id="dropZone">
+        <div><strong>选择或拖入 ZIP 文件</strong><p class="muted" style="margin:3px 0">ZIP 根目录包含 quiz.json，最大 12 MiB</p></div>
+        <div><input class="file-input" id="fileInput" type="file" accept=".zip,application/zip"><button class="primary" id="importBtn" style="margin-left:8px">导入</button></div>
+      </div>
+      <p class="status" id="importStatus" aria-live="polite"></p>
+      <details><summary>ZIP 格式与示例</summary><p>题库 JSON 包含 <code>id</code>、<code>title</code>、<code>description</code>、<code>source_range</code>、<code>questions</code>。相同 id 再次导入会更新题目并累计导入次数，已有进度会按题目 id 尽量保留。</p><p><a href="/example.zip">下载当前 20 题示例 ZIP</a></p></details>
+    </section>
+
+    <h2>已导入题库</h2>
+    <section class="quiz-list" id="quizList" aria-live="polite"><div class="empty">正在读取题库…</div></section>
+    <footer>请仅部署在可信内网或自行配置身份认证与 HTTPS，不要直接暴露到不受信任的网络。</footer>
+  </main>
+  <script>
+    "use strict";
+    const fileInput=document.getElementById("fileInput");
+    const importBtn=document.getElementById("importBtn");
+    const importStatus=document.getElementById("importStatus");
+    const quizList=document.getElementById("quizList");
+    const dropZone=document.getElementById("dropZone");
+
+    function setStatus(message,error=false){importStatus.textContent=message;importStatus.style.color=error?"#b42318":"#176b52";}
+    function formatTime(value){if(!value)return "尚无答题记录";try{return new Date(value).toLocaleString("zh-CN");}catch{return value;}}
+    async function request(url,options={}){const response=await fetch(url,options);const data=await response.json();if(!response.ok)throw new Error(data.error||`HTTP ${response.status}`);return data;}
+
+    async function importZip(file){
+      if(!file){setStatus("请先选择 ZIP 文件",true);return;}
+      if(!file.name.toLowerCase().endsWith(".zip")){setStatus("文件扩展名必须是 .zip",true);return;}
+      importBtn.disabled=true;setStatus(`正在导入 ${file.name}…`);
+      try{
+        const result=await request("/api/import",{method:"POST",headers:{"Content-Type":"application/zip","X-Filename":encodeURIComponent(file.name)},body:file});
+        setStatus(`✓ 已导入「${result.quiz.title}」，共 ${result.quiz.question_count} 题（第 ${result.quiz.import_count} 次导入）。`);
+        fileInput.value="";await loadQuizzes();
+      }catch(error){setStatus(`导入失败：${error.message}`,true);}
+      finally{importBtn.disabled=false;}
+    }
+
+    function element(tag,className,text){const el=document.createElement(tag);if(className)el.className=className;if(text!==undefined)el.textContent=text;return el;}
+
+    function renderQuiz(quiz){
+      const card=element("article","quiz-card");
+      const head=element("div","card-head");
+      const titleBox=element("div");titleBox.appendChild(element("h3","",quiz.title));titleBox.appendChild(element("div","quiz-id",quiz.id));
+      const open=element("a","button primary",quiz.answered?"继续作答":"开始作答");open.href=`/quiz/${encodeURIComponent(quiz.id)}`;
+      head.append(titleBox,open);card.appendChild(head);
+      card.appendChild(element("p","description",quiz.description));
+      const meta=element("div","meta");
+      const counts=quiz.type_counts;
+      [`题目 ${quiz.question_count}`,`选择 ${counts.choice} · 填空 ${counts.fill} · 简答 ${counts.short} · 动手 ${counts.practical}`,`导入 ${quiz.import_count} 次`,`最近活动 ${formatTime(quiz.last_activity)}`].forEach(text=>meta.appendChild(element("span","",text)));
+      card.appendChild(meta);
+      const track=element("div","progress-track"),bar=element("div","progress-bar");bar.style.width=`${quiz.question_count?quiz.answered/quiz.question_count*100:0}%`;track.appendChild(bar);card.appendChild(track);
+      const modeText=quiz.mode==="final"?"已正式交卷":quiz.graded_count?`暂交，已批改 ${quiz.graded_count} 题`:"尚未交卷";
+      card.appendChild(element("p","progress-text",`已作答 ${quiz.answered}/${quiz.question_count} 题 · ${modeText}`));
+      const actions=element("div","actions");
+      const start=element("a","button secondary","打开试卷");start.href=open.href;
+      const remove=element("button","danger","删除题库");remove.type="button";
+      remove.addEventListener("click",async()=>{if(!confirm(`确定删除「${quiz.title}」及其答题进度吗？此操作不可撤销。`))return;try{await request(`/api/quizzes/${encodeURIComponent(quiz.id)}`,{method:"DELETE"});await loadQuizzes();}catch(error){alert(error.message);}});
+      actions.append(start,remove);card.appendChild(actions);return card;
+    }
+
+    async function loadQuizzes(){
+      try{
+        const data=await request("/api/quizzes");
+        document.getElementById("quizTotal").textContent=`题库 ${data.quizzes.length}`;
+        document.getElementById("questionTotal").textContent=`题目 ${data.quizzes.reduce((sum,q)=>sum+q.question_count,0)}`;
+        quizList.innerHTML="";
+        if(!data.quizzes.length){quizList.appendChild(element("div","empty","还没有题库，请先导入 ZIP。"));return;}
+        data.quizzes.forEach(quiz=>quizList.appendChild(renderQuiz(quiz)));
+      }catch(error){quizList.innerHTML="";quizList.appendChild(element("div","empty",`读取失败：${error.message}`));}
+    }
+
+    importBtn.addEventListener("click",()=>importZip(fileInput.files[0]));
+    fileInput.addEventListener("change",()=>{if(fileInput.files[0])setStatus(`已选择 ${fileInput.files[0].name}`);});
+    ["dragenter","dragover"].forEach(type=>dropZone.addEventListener(type,event=>{event.preventDefault();dropZone.classList.add("dragging");}));
+    ["dragleave","drop"].forEach(type=>dropZone.addEventListener(type,event=>{event.preventDefault();dropZone.classList.remove("dragging");}));
+    dropZone.addEventListener("drop",event=>{const file=event.dataTransfer.files[0];if(file)importZip(file);});
+    loadQuizzes();
+  </script>
+</body>
+</html>

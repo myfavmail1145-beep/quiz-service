@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <title>__QUIZ_TITLE__</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f2f6f4;
+      --card: #ffffff;
+      --soft: #f7faf8;
+      --terminal: #f4f8f6;
+      --text: #24352f;
+      --scenario: #2b3d36;
+      --muted: #52665e;
+      --line: #d3e0db;
+      --accent: #0f766e;
+      --green: #047857;
+      --blue: #0369a1;
+      --amber: #b45309;
+      --red: #e11d48;
+      --green-bg: #e9f6ef;
+      --red-bg: #fff0f3;
+      --shadow: 0 12px 36px rgba(37, 66, 56, .08);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: radial-gradient(circle at 10% -5%, rgba(20, 184, 166, .09), transparent 30rem), var(--bg);
+      font: 17px/1.72 -apple-system, BlinkMacSystemFont, "Segoe UI", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+    }
+    button, input, textarea { font: inherit; }
+    code, pre, textarea, .mono { font-family: "JetBrains Mono", Consolas, "Liberation Mono", monospace; }
+    code { color: #03684c; }
+    pre {
+      margin: 12px 0;
+      padding: 16px 18px;
+      overflow: auto;
+      border: 1px solid #cfdfd8;
+      border-left: 3px solid #4f9482;
+      border-radius: 10px;
+      background: var(--terminal);
+      color: #29463c;
+      font-size: 14px;
+      line-height: 1.62;
+      white-space: pre;
+    }
+    p { margin: 10px 0; }
+    .wrap { width: min(1140px, calc(100% - 32px)); margin: 0 auto; }
+    .hero { padding: 40px 0 24px; }
+    .eyebrow { color: var(--accent); font: 750 13px/1.4 "JetBrains Mono", Consolas, monospace; letter-spacing: .13em; }
+    h1 { margin: 10px 0 12px; font-size: clamp(28px, 4vw, 43px); line-height: 1.25; letter-spacing: -.03em; }
+    h2 { margin: 34px 0 16px; font-size: 24px; }
+    h3 { margin: 0; font-size: 20px; line-height: 1.5; }
+    h4 { margin: 0 0 10px; }
+    .subtitle { max-width: 880px; color: var(--muted); }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 20px; }
+    .chip, .source-badge, .chapter-badge {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 11px;
+      background: rgba(255, 255, 255, .94);
+      color: #40574f;
+      font-size: 13px;
+      font-weight: 550;
+    }
+    .chip strong { margin-left: 5px; color: var(--accent); }
+    .progress-shell { margin-top: 22px; }
+    .progress-label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px; color: var(--muted); font-size: 14px; }
+    .progress-track { height: 9px; overflow: hidden; border-radius: 99px; background: #dce8e3; }
+    .progress-bar { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0d9488, #0f766e); transition: width .2s; }
+    .connection-bar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-top: 1px solid #c7ddd4;
+      border-bottom: 1px solid #c7ddd4;
+      background: rgba(248, 252, 250, .97);
+      box-shadow: 0 8px 24px rgba(37, 66, 56, .08);
+      backdrop-filter: blur(12px);
+    }
+    .connection-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px 22px; padding: 10px 0; font-size: 14px; }
+    .connection-inner code { padding: 2px 7px; border-radius: 5px; background: #e2f3ed; }
+    .connection-title { color: var(--amber); font-weight: 750; }
+    .section-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); }
+    .section-note { margin: 0 0 15px; color: var(--muted); font-size: 14px; }
+    .question-card {
+      margin: 18px 0;
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: linear-gradient(145deg, #ffffff, #f8fbfa);
+      box-shadow: var(--shadow);
+      scroll-margin-top: 74px;
+    }
+    .question-card.is-correct { border-color: var(--green); }
+    .question-card.is-wrong { border-color: var(--red); }
+    .question-card.is-subjective { border-color: #8bb8d0; }
+    .q-head { display: flex; align-items: flex-start; gap: 13px; }
+    .q-number { flex: 0 0 auto; min-width: 48px; padding: 5px 8px; border: 1px solid #9bc8ba; border-radius: 8px; background: #e9f5f0; color: var(--accent); text-align: center; font: 750 14px/1.5 "JetBrains Mono", Consolas, monospace; }
+    .q-title { flex: 1; }
+    .q-points { flex: 0 0 auto; color: var(--muted); font-size: 14px; }
+    .q-result { flex: 0 0 auto; font-size: 14px; font-weight: 750; }
+    .q-result.good { color: var(--green); }
+    .q-result.bad { color: var(--red); }
+    .q-result.neutral { color: var(--blue); }
+    .q-body { margin-top: 15px; }
+    .scenario { color: var(--scenario); }
+    .scenario strong { color: #102a22; }
+    .options { display: grid; gap: 10px; margin-top: 16px; }
+    .option { display: flex; align-items: flex-start; gap: 12px; padding: 13px 15px; border: 1px solid #d2e1db; border-radius: 10px; background: #f8fbfa; cursor: pointer; transition: border-color .15s, background .15s; }
+    .option:hover { border-color: #76aa99; background: #edf6f2; }
+    .option:focus-within { outline: 2px solid var(--blue); outline-offset: 2px; }
+    .option.selected { border-color: var(--accent); background: #e6f5f0; }
+    .option.correct-answer { border-color: var(--green); background: var(--green-bg); }
+    .option.wrong-answer { border-color: var(--red); background: var(--red-bg); }
+    .option input { flex: 0 0 auto; width: 18px; height: 18px; margin: 5px 0 0; accent-color: var(--accent); }
+    .option-text { flex: 1; overflow-wrap: anywhere; }
+    .blanks { display: grid; gap: 13px; margin-top: 17px; }
+    .blank-row { display: grid; grid-template-columns: minmax(150px, .65fr) minmax(260px, 1.5fr); align-items: center; gap: 13px; padding: 13px 15px; border: 1px solid #d2e1db; border-radius: 10px; background: #f8fbfa; }
+    .blank-row label { color: #40574f; font-size: 15px; font-weight: 650; }
+    .blank-row input {
+      width: 100%;
+      min-width: 0;
+      padding: 10px 12px;
+      border: 1px solid #a9c2b8;
+      border-radius: 8px;
+      outline: none;
+      background: #ffffff;
+      color: var(--text);
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 14px;
+    }
+    .blank-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(15, 118, 110, .09); }
+    .blank-row input.fill-correct { border-color: var(--green); background: var(--green-bg); }
+    .blank-row input.fill-wrong { border-color: var(--red); background: var(--red-bg); }
+    .blank-row input[readonly] { opacity: 1; }
+    .answer-input { margin-top: 16px; }
+    .answer-input > label { display: block; margin-bottom: 7px; color: var(--muted); font-size: 14px; }
+    textarea {
+      width: 100%;
+      min-height: 175px;
+      resize: vertical;
+      padding: 14px;
+      border: 1px solid #b7cec5;
+      border-radius: 10px;
+      outline: none;
+      background: #ffffff;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(15, 118, 110, .09); }
+    textarea[readonly] { background: #f8fbfa; color: #40574f; opacity: 1; }
+    .risk-banner { margin: 16px 0; padding: 13px 15px; border: 1px solid #d6b568; border-left: 5px solid var(--amber); border-radius: 9px; background: #fff7df; color: #92400e; font-weight: 750; }
+    .task-box { margin: 14px 0; padding: 15px 17px; border: 1px solid #cee1d9; border-radius: 10px; background: #eef7f3; }
+    .task-box strong { color: var(--accent); }
+    .task-box ul, .task-box ol { margin: 8px 0 0; padding-left: 23px; }
+    details.setup { margin: 13px 0; border: 1px dashed #b8cfc6; border-radius: 9px; padding: 9px 13px; background: #f8fbfa; }
+    details.setup summary { color: var(--blue); cursor: pointer; font-weight: 650; }
+    .analysis { margin-top: 20px; }
+    .analysis details { border-top: 1px solid #b8d0c6; padding-top: 14px; }
+    .analysis summary { color: var(--accent); cursor: pointer; font-size: 18px; font-weight: 800; }
+    .source-row { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0; }
+    .source-badge { border-color: #8fc5b3; color: var(--green); }
+    .source-badge.extension { border-color: #d6b568; color: #92400e; }
+    .correct-line { padding: 10px 13px; border-radius: 8px; background: var(--green-bg); color: #166534; }
+    .reason-list, .key-points { padding-left: 25px; }
+    .reason-list li, .key-points li { margin: 8px 0; padding-left: 4px; }
+    .reason-list li::marker, .key-points li::marker { color: var(--blue); font-weight: 800; }
+    .legacy { margin-top: 14px; padding: 12px 14px; border-left: 3px solid #82958e; border-radius: 6px; background: #eef2f0; color: #40574f; font-size: 15px; }
+    .compare-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.55fr); gap: 14px; margin-top: 15px; }
+    .user-answer, .reference-answer { min-width: 0; padding: 15px; border: 1px solid #d2e1db; border-radius: 10px; background: #f8fbfa; }
+    .user-answer h4, .reference-answer h4 { color: var(--blue); }
+    .user-answer pre { min-height: 130px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .step { margin: 15px 0; }
+    .step-title { color: var(--accent); font-weight: 800; }
+    .step.repair .step-title { color: var(--amber); }
+    .self-score { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 14px 0; padding: 12px 14px; border: 1px solid #b6d2e1; border-radius: 9px; background: #edf6fa; color: #254b5e; }
+    .self-score label { font-weight: 750; }
+    .self-score input { width: 90px; padding: 6px 9px; border: 1px solid #86adbf; border-radius: 7px; background: #ffffff; color: var(--text); }
+    .self-score small { color: #405f6e; font-size: 13px; }
+    .submit-zone { margin: 30px 0 54px; text-align: center; }
+    .primary, .secondary { border-radius: 10px; padding: 13px 22px; cursor: pointer; font-weight: 800; }
+    .primary { border: 0; background: #0f766e; color: #ffffff; box-shadow: 0 10px 28px rgba(15, 118, 110, .18); }
+    .secondary { border: 1px solid #bfd2ca; background: #ffffff; color: var(--text); }
+    .primary:hover, .secondary:hover { filter: brightness(1.05); }
+    .primary:focus-visible, .secondary:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+    .button-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 11px; }
+    .result-panel { margin: 22px 0; padding: 22px; border: 1px solid #82bba8; border-radius: 14px; background: #edf8f3; }
+    .score-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .score-box { padding: 15px; border: 1px solid #b8d8ca; border-radius: 10px; background: #ffffff; }
+    .score { margin: 0; color: var(--accent); font-size: 27px; font-weight: 850; }
+    .score-box p:last-child { margin-bottom: 0; color: var(--muted); font-size: 14px; }
+    .result-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+    .copy-status { min-height: 25px; margin: 10px 0 0; color: var(--green); }
+    footer { padding: 0 0 38px; color: var(--muted); text-align: center; font-size: 13px; }
+    noscript { display: block; padding: 20px; color: #991b1b; background: #fee2e2; text-align: center; }
+    @media (max-width: 780px) {
+      .wrap { width: calc(100% - 20px); }
+      .hero { padding-top: 28px; }
+      .question-card { padding: 17px 14px; }
+      .compare-grid, .score-grid { grid-template-columns: 1fr; }
+      .blank-row { grid-template-columns: 1fr; gap: 7px; }
+      .q-head { flex-wrap: wrap; }
+      .q-result { width: 100%; padding-left: 61px; }
+      .section-note { display: none; }
+      pre { padding: 12px; font-size: 13px; }
+    }
+    @media print {
+      body { background: #ffffff; }
+      .connection-bar, .submit-zone, .result-actions, .answer-input, .self-score { display: none; }
+      .question-card, .result-panel { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <noscript>本练习卷需要启用 JavaScript 才能答题、批改和复制错题。</noscript>
+  <header class="hero wrap">
+    <div class="eyebrow">LINUX OPERATIONS · 20 QUESTIONS</div>
+    <h1>__QUIZ_HEADING__</h1>
+    <p class="subtitle">__QUIZ_DESCRIPTION__</p>
+    <div class="meta-row">__QUIZ_META__</div>
+    <div class="progress-shell" aria-live="polite">
+      <div class="progress-label"><span>实时答题进度（填空题须完成所有空）</span><span id="progressText">0 / __QUESTION_COUNT__（0%）</span></div>
+      <div class="progress-track" id="progressTrack" role="progressbar" aria-label="答题进度" aria-valuemin="0" aria-valuemax="__QUESTION_COUNT__" aria-valuenow="0"><div class="progress-bar" id="progressBar"></div></div>
+    </div>
+  </header>
+
+  <div class="connection-bar">
+    <div class="connection-inner wrap">
+      <span class="connection-title">Debian 虚拟机连接提示</span>
+      <span>登录命令: <code>ssh debian</code></span>
+      <span>sudo 密码: <code>debian</code></span>
+      <span>仅操作题目指定的测试对象，禁止重启或停掉 SSH</span>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <section id="resultPanel" class="result-panel" hidden aria-live="polite">
+      <div class="score-grid">
+        <div class="score-box"><p class="score" id="objectiveScore">0</p><p id="objectiveCaption">客观题系统得分</p></div>
+        <div class="score-box"><p class="score" id="subjectiveScore">0</p><p id="subjectiveCaption">简答与动手自评分</p></div>
+      </div>
+      <p id="scoreDetail"></p>
+      <div class="result-actions"><button type="button" class="secondary" id="copyBtn">一键复制错题、简答与实操记录（Markdown格式）</button></div>
+      <p class="copy-status" id="copyStatus" aria-live="polite"></p>
+    </section>
+    <div id="quiz"></div>
+    <div class="submit-zone">
+      <div class="button-row">
+        <button type="button" class="primary" id="submitBtn">提交试卷并查看深度解析</button>
+        <button type="button" class="secondary" id="draftBtn">暂时交卷并批改已完成部分</button>
+        <button type="button" class="secondary" id="resetBtn">清空并重新作答</button>
+        <button type="button" class="secondary" id="homeBtn">返回题库</button>
+      </div>
+      <p class="section-note" style="margin-top:12px">答案会自动保存到题库服务；暂时交卷只批改并锁定已完成题，未做题可继续作答，重新打开会恢复进度。</p>
+      <p class="section-note" id="saveStatus" aria-live="polite"></p>
+    </div>
+  </main>
+  <footer class="wrap">__QUIZ_FOOTER__</footer>
+
+  <script>
+    "use strict";
+
+    const injectedPayload = __QUIZ_PAYLOAD__;
+    const INITIAL_STATE = __INITIAL_STATE__;
+    const questions = injectedPayload.questions;
+    const scoreFor = type => questions.filter(q => q.type === type).reduce((sum,q) => sum + q.points,0);
+    const choiceMax = scoreFor("choice"), fillMax = scoreFor("fill");
+    const shortMax = scoreFor("short"), practicalMax = scoreFor("practical");
+    const objectiveMax = choiceMax + fillMax, subjectiveMax = shortMax + practicalMax;
+    const sectionInfo = {
+      choice:{title:"第一部分｜故障排查与核心原理选择题",note:`${questions.filter(q => q.type === "choice").length} 题 · 共 ${choiceMax} 分`},
+      fill:{title:"第二部分｜命令、字段与排错填空题",note:`${questions.filter(q => q.type === "fill").length} 题 · 共 ${fillMax} 分`},
+      short:{title:"第三部分｜综合排错简答题",note:`${questions.filter(q => q.type === "short").length} 题 · 共 ${shortMax} 分 · 对照自评`},
+      practical:{title:"第四部分｜动手实操与综合排错题",note:`${questions.filter(q => q.type === "practical").length} 题 · 共 ${practicalMax} 分 · 对照自评`}
+    };
+    document.getElementById("objectiveScore").textContent = `0 / ${objectiveMax}`;
+    document.getElementById("subjectiveScore").textContent = `0 / ${subjectiveMax}`;
+    document.getElementById("objectiveCaption").textContent = `客观题系统得分：选择 ${choiceMax} 分＋填空 ${fillMax} 分`;
+    document.getElementById("subjectiveCaption").textContent = `简答 ${shortMax} 分＋动手 ${practicalMax} 分，请按要点评分`;
+    let appMode = "answering";
+    let gradedIds = new Set();
+    let objectiveResult = {choice:0,fill:0,total:0};
+    const quiz = document.getElementById("quiz");
+    const resultPanel = document.getElementById("resultPanel");
+    const submitBtn = document.getElementById("submitBtn");
+    const draftBtn = document.getElementById("draftBtn");
+    const copyStatus = document.getElementById("copyStatus");
+    const saveStatus = document.getElementById("saveStatus");
+
+    function renderQuiz() {
+      quiz.innerHTML = "";
+      ["choice","fill","short","practical"].forEach(type => {
+        const head = document.createElement("div");
+        head.className = "section-head";
+        head.innerHTML = `<h2>${sectionInfo[type].title}</h2><p class="section-note">${sectionInfo[type].note}</p>`;
+        quiz.appendChild(head);
+        questions.filter(q => q.type === type).forEach(q => quiz.appendChild(renderQuestion(q)));
+      });
+      updateProgress();
+    }
+
+    function renderQuestion(q) {
+      const card = document.createElement("article");
+      card.className = "question-card";
+      card.id = q.id;
+      card.dataset.type = q.type;
+      card.innerHTML = `<div class="q-head"><span class="q-number">${q.id.toUpperCase()}</span><div class="q-title"><h3>${q.title}</h3></div><span class="q-points">${q.points} 分</span><span class="q-result" aria-live="polite"></span></div><div class="q-body">${q.scenario}</div>${q.highRisk ? `<div class="risk-banner">⚠️ 高危操作预警：本题涉及防火墙与 systemd 配置修改，动手前请先在虚拟机管理器中创建快照（Snapshot）！</div>` : ""}<div class="analysis"></div>`;
+      const body = card.querySelector(".q-body");
+      if (q.type === "choice") body.appendChild(renderOptions(q));
+      if (q.type === "fill") body.appendChild(renderBlanks(q));
+      if (q.type === "short" || q.type === "practical") body.appendChild(renderTextarea(q));
+      return card;
+    }
+
+    function renderOptions(q) {
+      const box = document.createElement("div");
+      box.className = "options";
+      box.setAttribute("role","radiogroup");
+      box.setAttribute("aria-label",`${q.id.toUpperCase()} 选项`);
+      q.options.forEach((text,index) => {
+        const label = document.createElement("label");
+        label.className = "option";
+        label.innerHTML = `<input type="radio" name="${q.id}" value="${index}"><span class="option-text">${text}</span>`;
+        label.querySelector("input").addEventListener("change",() => {
+          box.querySelectorAll(".option").forEach(x => x.classList.remove("selected"));
+          label.classList.add("selected");
+          handleAnswerChange();
+        });
+        box.appendChild(label);
+      });
+      return box;
+    }
+
+    function renderBlanks(q) {
+      const box = document.createElement("div");
+      box.className = "blanks";
+      q.blanks.forEach((blank,index) => {
+        const row = document.createElement("div");
+        row.className = "blank-row";
+        const id = `${q.id}-blank-${index}`;
+        row.innerHTML = `<label for="${id}">${blank.label}</label><input id="${id}" type="text" placeholder="${blank.placeholder}" autocomplete="off" spellcheck="false">`;
+        row.querySelector("input").addEventListener("input",handleAnswerChange);
+        box.appendChild(row);
+      });
+      return box;
+    }
+
+    function renderTextarea(q) {
+      const box = document.createElement("div");
+      box.className = "answer-input";
+      const prompt = q.type === "short" ? "证据与根因 → 处理原则 → 验证思路" : "1. 取证命令 → 2. 修复命令 → 3. 验证与清理";
+      box.innerHTML = `<label for="${q.id}-answer">你的作答（${prompt}）</label><textarea id="${q.id}-answer" placeholder="${prompt}"></textarea>`;
+      box.querySelector("textarea").addEventListener("input",handleAnswerChange);
+      return box;
+    }
+
+    function isAnswered(q) {
+      if (q.type === "choice") return Boolean(document.querySelector(`input[name="${q.id}"]:checked`));
+      if (q.type === "fill") return q.blanks.every((_,i) => document.getElementById(`${q.id}-blank-${i}`).value.trim());
+      return Boolean(document.getElementById(`${q.id}-answer`).value.trim());
+    }
+
+    function updateProgress() {
+      const answered = questions.filter(isAnswered).length;
+      const percent = Math.round(answered / questions.length * 100);
+      document.getElementById("progressText").textContent = `${answered} / ${questions.length}（${percent}%）`;
+      document.getElementById("progressBar").style.width = `${percent}%`;
+      document.getElementById("progressTrack").setAttribute("aria-valuenow",String(answered));
+    }
+
+    function handleAnswerChange() {
+      updateProgress();
+      saveStatus.textContent = "正在自动保存到题库服务…";
+      saveState();
+    }
+
+    function collectAnswers() {
+      const answers = {};
+      questions.forEach(q => {
+        if (q.type === "choice") {
+          const checked = document.querySelector(`input[name="${q.id}"]:checked`);
+          answers[q.id] = checked ? Number(checked.value) : null;
+        } else if (q.type === "fill") {
+          answers[q.id] = q.blanks.map((_,i) => document.getElementById(`${q.id}-blank-${i}`).value);
+        } else {
+          answers[q.id] = document.getElementById(`${q.id}-answer`).value;
+        }
+      });
+      return answers;
+    }
+
+    let saveTimer = null;
+    let saveQueue = Promise.resolve(true);
+
+    function currentState() {
+      const selfScores = {};
+      document.querySelectorAll(".self-score-input").forEach(input => { selfScores[input.dataset.qid] = input.value; });
+      return {version:3,mode:appMode,graded:[...gradedIds],answers:collectAnswers(),selfScores,updatedAt:new Date().toISOString()};
+    }
+
+    async function pushState(state) {
+      try {
+        const response = await fetch(`/api/quizzes/${encodeURIComponent(injectedPayload.id)}/state`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(state)});
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
+        saveStatus.textContent = "✓ 答题进度已保存到题库服务。";
+        return true;
+      } catch (error) {
+        saveStatus.textContent = `⚠ 进度暂时保存失败：${error.message}。请勿关闭页面，可继续重试或用 Markdown 备份。`;
+        return false;
+      }
+    }
+
+    function saveState(immediate = false) {
+      clearTimeout(saveTimer);
+      if (!immediate) {
+        saveTimer = setTimeout(() => { saveState(true); },300);
+        return Promise.resolve(true);
+      }
+      const state = currentState();
+      saveQueue = saveQueue.then(() => pushState(state));
+      return saveQueue;
+    }
+
+    window.addEventListener("beforeunload",() => {
+      fetch(`/api/quizzes/${encodeURIComponent(injectedPayload.id)}/state`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(currentState()),keepalive:true}).catch(() => {});
+    });
+
+    function applyAnswers(answers) {
+      questions.forEach(q => {
+        const value = answers[q.id];
+        if (q.type === "choice" && Number.isInteger(value) && value >= 0 && value < 4) {
+          const input = document.querySelector(`input[name="${q.id}"][value="${value}"]`);
+          input.checked = true;
+          input.closest(".option").classList.add("selected");
+        } else if (q.type === "fill" && Array.isArray(value)) {
+          q.blanks.forEach((_,i) => { document.getElementById(`${q.id}-blank-${i}`).value = typeof value[i] === "string" ? value[i] : ""; });
+        } else if ((q.type === "short" || q.type === "practical") && typeof value === "string") {
+          document.getElementById(`${q.id}-answer`).value = value;
+        }
+      });
+    }
+
+    function sourceHtml(q) {
+      const extension = q.source.startsWith("生产延伸扩展");
+      return `<div class="source-row"><span class="source-badge${extension ? " extension" : ""}">[${q.source}]</span><span class="chapter-badge">${q.chapter}</span></div>`;
+    }
+
+    function normalizeAnswer(value) { return value.trim().replace(/\s+/g," "); }
+    function blankCorrect(blank,value) { return blank.accepted.includes(normalizeAnswer(value)); }
+
+    function renderChoiceAnalysis(q) {
+      const card = document.getElementById(q.id);
+      const checked = document.querySelector(`input[name="${q.id}"]:checked`);
+      const selected = checked ? Number(checked.value) : null;
+      const correct = selected === q.answer;
+      card.classList.add(correct ? "is-correct" : "is-wrong");
+      const result = card.querySelector(".q-result");
+      result.className = `q-result ${correct ? "good" : "bad"}`;
+      result.textContent = correct ? `✓ 正确 · +${q.points}` : selected === null ? "✗ 未作答 · 0 分" : "✗ 错误 · 0 分";
+      card.querySelectorAll(".option").forEach((label,index) => {
+        label.querySelector("input").disabled = true;
+        if (index === q.answer) label.classList.add("correct-answer");
+        if (index === selected && !correct) label.classList.add("wrong-answer");
+      });
+      const letters = ["A","B","C","D"];
+      card.querySelector(".analysis").innerHTML = `<details open><summary>深度解析与逐项排除</summary>${sourceHtml(q)}<p class="correct-line"><strong>正确选项 ${letters[q.answer]}</strong>　${q.options[q.answer]}</p><ol class="reason-list" type="A">${q.reasons.map(x => `<li>${x}</li>`).join("")}</ol><div class="legacy"><strong>新旧命令 / 生产提示：</strong>${q.legacy}</div></details>`;
+    }
+
+    function renderFillAnalysis(q) {
+      const card = document.getElementById(q.id);
+      let correctCount = 0;
+      const perBlank = q.points / q.blanks.length;
+      const rows = q.blanks.map((blank,index) => {
+        const input = document.getElementById(`${q.id}-blank-${index}`);
+        const correct = blankCorrect(blank,input.value);
+        if (correct) correctCount++;
+        input.readOnly = true;
+        input.classList.add(correct ? "fill-correct" : "fill-wrong");
+        return `<li><strong>${blank.label}：</strong>标准答案 <code>${blank.answer}</code><br>可接受：${blank.accepted.map(x => `<code>${x}</code>`).join("、")}<br>${blank.why}</li>`;
+      }).join("");
+      const allCorrect = correctCount === q.blanks.length;
+      const earned = correctCount * perBlank;
+      card.classList.add(allCorrect ? "is-correct" : "is-wrong");
+      const result = card.querySelector(".q-result");
+      result.className = `q-result ${allCorrect ? "good" : "bad"}`;
+      result.textContent = `${allCorrect ? "✓" : "✗"} 对 ${correctCount}/${q.blanks.length} 空 · ${earned} 分`;
+      card.querySelector(".analysis").innerHTML = `<details open><summary>标准答案、等价写法与常见错误</summary>${sourceHtml(q)}<p class="correct-line">本题得 ${earned} / ${q.points} 分；多空题逐空独立计分。</p><ol class="key-points">${rows}</ol><div class="legacy"><strong>新旧命令 / 判分提示：</strong>${q.legacy}</div></details>`;
+    }
+
+    function renderSubjectiveAnalysis(q) {
+      const card = document.getElementById(q.id);
+      card.classList.add("is-subjective");
+      const result = card.querySelector(".q-result");
+      result.className = "q-result neutral";
+      result.textContent = "对照解析自评";
+      const textarea = document.getElementById(`${q.id}-answer`);
+      textarea.readOnly = true;
+      const reference = q.type === "short" ? `<h4>参考得分点</h4><ol class="key-points">${q.keyPoints.map(x => `<li>${x}</li>`).join("")}</ol><div class="legacy"><strong>常见误区：</strong>${q.pitfalls}</div><div class="legacy"><strong>新旧命令 / 生产提示：</strong>${q.legacy}</div>` : `<h4>参考处理流程</h4>${q.answerHtml}<div class="legacy"><strong>新旧命令 / 认知纠偏：</strong>${q.legacy}</div>`;
+      card.querySelector(".analysis").innerHTML = `<div class="self-score"><label for="${q.id}-self-score">本题自评分（0–${q.points}）</label><input id="${q.id}-self-score" class="self-score-input" data-qid="${q.id}" type="number" min="0" max="${q.points}" step="1" value="0"><small>简答按得分点；动手按验收项，每题合计后自动汇总。</small></div><details open><summary>${q.type === "short" ? "你的简答与参考得分点" : "实操对比与三段式参考排错"}</summary>${sourceHtml(q)}<div class="compare-grid"><section class="user-answer"><h4>你的作答（已保留）</h4><pre></pre></section><section class="reference-answer">${reference}</section></div></details>`;
+      card.querySelector(".user-answer pre").textContent = textarea.value.trim() || "（未填写作答记录）";
+      const scoreInput = card.querySelector(".self-score-input");
+      const validate = () => {
+        const value = Number(scoreInput.value);
+        const valid = scoreInput.value !== "" && Number.isInteger(value) && value >= 0 && value <= q.points;
+        scoreInput.setCustomValidity(valid ? "" : `请输入 0 到 ${q.points} 的整数`);
+        updateSubjectiveScore();
+      };
+      scoreInput.addEventListener("input",() => { validate(); saveState(); });
+      scoreInput.addEventListener("change",() => { if (!scoreInput.checkValidity()) scoreInput.reportValidity(); });
+    }
+
+    function gradeQuestion(q) {
+      if (q.type === "choice") renderChoiceAnalysis(q);
+      else if (q.type === "fill") renderFillAnalysis(q);
+      else renderSubjectiveAnalysis(q);
+    }
+
+    function recalculateObjective() {
+      const result = {choice:0,fill:0,total:0};
+      questions.filter(q => gradedIds.has(q.id)).forEach(q => {
+        if (q.type === "choice") {
+          const checked = document.querySelector(`input[name="${q.id}"]:checked`);
+          if (checked && Number(checked.value) === q.answer) result.choice += q.points;
+        } else if (q.type === "fill") {
+          const perBlank = q.points / q.blanks.length;
+          q.blanks.forEach((blank,i) => { if (blankCorrect(blank,document.getElementById(`${q.id}-blank-${i}`).value)) result.fill += perBlank; });
+        }
+      });
+      result.total = result.choice + result.fill;
+      objectiveResult = result;
+    }
+
+    function updateSubjectiveScore() {
+      const total = questions.filter(q => q.type === "short" || q.type === "practical").reduce((sum,q) => {
+        const input = document.getElementById(`${q.id}-self-score`);
+        if (!input || !input.checkValidity()) return sum;
+        return sum + Number(input.value);
+      },0);
+      document.getElementById("subjectiveScore").textContent = `${total} / ${subjectiveMax}`;
+    }
+
+    function updateScorePanel() {
+      recalculateObjective();
+      document.getElementById("objectiveScore").textContent = `${objectiveResult.total} / ${objectiveMax}`;
+      if (appMode === "final") {
+        document.getElementById("scoreDetail").textContent = `正式交卷：选择题 ${objectiveResult.choice}/${choiceMax}，填空题 ${objectiveResult.fill}/${fillMax}；简答题 ${shortMax} 分和动手题 ${practicalMax} 分由你按参考要点自评。`;
+      } else {
+        const count = questions.filter(q => gradedIds.has(q.id) && (q.type === "choice" || q.type === "fill")).length;
+        const total = questions.filter(q => q.type === "choice" || q.type === "fill").length;
+        document.getElementById("scoreDetail").textContent = `暂时交卷：已批改 ${count}/${total} 道客观题，未批改题暂不扣分；选择已得 ${objectiveResult.choice} 分，填空已得 ${objectiveResult.fill} 分。`;
+      }
+      updateSubjectiveScore();
+    }
+
+    function updateModeUI() {
+      resultPanel.hidden = gradedIds.size === 0;
+      submitBtn.textContent = appMode === "final" ? "已正式交卷 · 返回成绩与自评" : "提交试卷并查看深度解析";
+      draftBtn.textContent = appMode === "final" ? "已正式交卷" : gradedIds.size ? "暂时交卷并批改新完成部分" : "暂时交卷并批改已完成部分";
+      draftBtn.disabled = appMode === "final";
+    }
+
+    async function temporarySubmit() {
+      if (appMode === "final") { resultPanel.scrollIntoView({behavior:"smooth",block:"start"}); return; }
+      const completed = questions.filter(q => !gradedIds.has(q.id) && isAnswered(q));
+      if (!completed.length) {
+        const saved = await saveState(true);
+        saveStatus.textContent = saved ? gradedIds.size ? "没有新完成且未批改的题目；现有进度已保存。" : "请先完成至少一道题，再使用暂时交卷。" : "进度保存失败，请勿关闭页面。";
+        return;
+      }
+      appMode = "draft";
+      completed.forEach(q => { gradedIds.add(q.id); gradeQuestion(q); });
+      updateScorePanel();
+      updateModeUI();
+      const saved = await saveState(true);
+      saveStatus.textContent = saved ? `✓ 已暂时交卷：本次新批改 ${completed.length} 题，其余题目仍可继续作答；进度已保存。` : "已完成本次批改，但进度保存失败，请勿关闭页面。";
+      copyStatus.textContent = "";
+      resultPanel.scrollIntoView({behavior:"smooth",block:"start"});
+    }
+
+    async function submitQuiz() {
+      if (appMode === "final") { resultPanel.scrollIntoView({behavior:"smooth",block:"start"}); return; }
+      const unanswered = questions.filter(q => !isAnswered(q)).length;
+      if (unanswered && !window.confirm(`还有 ${unanswered} 题未作答。正式交卷后，未答的选择/填空按 0 分。确定正式交卷吗？`)) return;
+      appMode = "final";
+      questions.forEach(q => {
+        if (!gradedIds.has(q.id)) { gradedIds.add(q.id); gradeQuestion(q); }
+      });
+      updateScorePanel();
+      updateModeUI();
+      const saved = await saveState(true);
+      saveStatus.textContent = saved ? "✓ 已正式交卷，全部答案、解析和自评分均已保存。" : "已完成正式批改，但进度保存失败，请勿关闭页面。";
+      copyStatus.textContent = "";
+      resultPanel.scrollIntoView({behavior:"smooth",block:"start"});
+    }
+
+    function restoreQuiz() {
+      const state = INITIAL_STATE;
+      if (!state) {
+        renderQuiz();
+        updateModeUI();
+        saveStatus.textContent = "答题时将自动保存到题库服务；暂时交卷可提前批改已完成部分。";
+        return;
+      }
+      try {
+        if ((state.version && state.version !== 3) || !state.answers) throw new Error("unsupported state");
+        appMode = state.mode === "final" ? "final" : state.mode === "draft" ? "draft" : "answering";
+        const validIds = new Set(questions.map(q => q.id));
+        gradedIds = new Set((Array.isArray(state.graded) ? state.graded : []).filter(id => validIds.has(id)));
+        if (appMode === "final") gradedIds = new Set(questions.map(q => q.id));
+        renderQuiz();
+        applyAnswers(state.answers);
+        questions.filter(q => gradedIds.has(q.id)).forEach(gradeQuestion);
+        Object.entries(state.selfScores || {}).forEach(([id,value]) => {
+          const input = document.getElementById(`${id}-self-score`);
+          const q = questions.find(item => item.id === id);
+          const number = Number(value);
+          if (input && q && Number.isInteger(number) && number >= 0 && number <= q.points) input.value = String(number);
+        });
+        updateProgress();
+        updateScorePanel();
+        updateModeUI();
+        saveStatus.textContent = `✓ 已从题库服务恢复：${questions.filter(isAnswered).length}/${questions.length} 题已作答，${gradedIds.size} 题已批改。`;
+      } catch (error) {
+        appMode = "answering";
+        gradedIds = new Set();
+        renderQuiz();
+        updateModeUI();
+        saveStatus.textContent = "服务端进度暂时无法恢复；为避免覆盖原记录，请先返回题库重试。";
+      }
+    }
+
+    function plainText(html) {
+      const div = document.createElement("div");
+      div.innerHTML = html;
+      return div.textContent.replace(/\s+/g," ").trim();
+    }
+
+    function buildMarkdown() {
+      recalculateObjective();
+      const lines = [`# ${injectedPayload.title} · 错题、简答与实操记录`,"",`- 日期：${new Date().toLocaleString("zh-CN")}`,`- 状态：${appMode === "final" ? "正式交卷" : "暂时交卷"}`,`- 客观题得分：${objectiveResult.total}/${objectiveMax}（选择 ${objectiveResult.choice}，填空 ${objectiveResult.fill}；暂交时只统计已批改题）`,`- 主观题自评分：${document.getElementById("subjectiveScore").textContent}`,""];
+      const wrong = questions.filter(q => {
+        if (!gradedIds.has(q.id)) return false;
+        if (q.type === "choice") {
+          const checked = document.querySelector(`input[name="${q.id}"]:checked`);
+          return !checked || Number(checked.value) !== q.answer;
+        }
+        if (q.type === "fill") return q.blanks.some((blank,i) => !blankCorrect(blank,document.getElementById(`${q.id}-blank-${i}`).value));
+        return false;
+      });
+      lines.push("## 一、已批改的选择与填空错题","");
+      if (!wrong.length) lines.push("已批改部分无选择或填空错题。","");
+      wrong.forEach(q => {
+        lines.push(`### ${q.id.toUpperCase()} ${q.title}`,"",`- 来源：[${q.source}]（${q.chapter}）`);
+        if (q.type === "choice") {
+          const checked = document.querySelector(`input[name="${q.id}"]:checked`);
+          const selected = checked ? Number(checked.value) : null;
+          const letters = ["A","B","C","D"];
+          lines.push(`- 我的答案：${selected === null ? "未作答" : letters[selected]+"："+plainText(q.options[selected])}`);
+          lines.push(`- 正确答案：${letters[q.answer]}：${plainText(q.options[q.answer])}`,"- 逐项解析：");
+          q.reasons.forEach((reason,i) => lines.push(`  ${i+1}. ${letters[i]}：${plainText(reason)}`));
+        } else {
+          q.blanks.forEach((blank,i) => {
+            const value = document.getElementById(`${q.id}-blank-${i}`).value;
+            lines.push(`- ${blank.label}：我的答案「${value || "未作答"}」；标准答案「${blank.answer}」；可接受「${blank.accepted.join(" / ")}」；${blank.why}`);
+          });
+        }
+        lines.push(`- 生产提示：${plainText(q.legacy)}`,"");
+      });
+      lines.push("## 二、简答与实操作答记录","");
+      questions.filter(q => q.type === "short" || q.type === "practical").forEach(q => {
+        const answer = document.getElementById(`${q.id}-answer`).value.trim();
+        const selfInput = document.getElementById(`${q.id}-self-score`);
+        const graded = gradedIds.has(q.id);
+        lines.push(`### ${q.id.toUpperCase()} ${q.title}`,"",`- 来源：[${q.source}]（${q.chapter}）`,`- 状态：${graded ? "已展示参考解析" : "尚未批改"}`,`- 自评分：${selfInput ? selfInput.value : "未自评"}${selfInput ? "/"+q.points : ""}`,"","#### 我的作答","","```text",answer || "（未填写）","```","");
+        if (graded) lines.push("#### 参考流程与评分要点","",q.copyAnswer,"",`#### 认知纠偏\n\n${plainText(q.legacy)}`,"");
+      });
+      return lines.join("\n");
+    }
+
+    async function copyMarkdown() {
+      const text = buildMarkdown();
+      let ok = false;
+      try { await navigator.clipboard.writeText(text); ok = true; }
+      catch (error) {
+        const helper = document.createElement("textarea");
+        helper.value = text;
+        helper.style.position = "fixed";
+        helper.style.left = "-9999px";
+        document.body.appendChild(helper);
+        helper.select();
+        try { ok = document.execCommand("copy"); } catch (ignored) { ok = false; }
+        helper.remove();
+      }
+      copyStatus.textContent = ok ? "✓ 已复制 Markdown，可粘贴到 OpenCode 或错题本归档。" : "复制失败，请检查浏览器剪贴板权限后重试。";
+    }
+
+    async function resetQuiz() {
+      if (!window.confirm("确定清空全部答案、成绩、解析和服务端暂存进度并重新作答吗？已复制内容不受影响。")) return;
+      clearTimeout(saveTimer);
+      await saveQueue;
+      try {
+        const response = await fetch(`/api/quizzes/${encodeURIComponent(injectedPayload.id)}/state`,{method:"DELETE"});
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      } catch (error) {
+        saveStatus.textContent = `清空服务端进度失败：${error.message}。请稍后重试。`;
+        return;
+      }
+      appMode = "answering";
+      gradedIds = new Set();
+      objectiveResult = {choice:0,fill:0,total:0};
+      resultPanel.hidden = true;
+      document.getElementById("objectiveScore").textContent = `0 / ${objectiveMax}`;
+      document.getElementById("subjectiveScore").textContent = `0 / ${subjectiveMax}`;
+      copyStatus.textContent = "";
+      renderQuiz();
+      updateModeUI();
+      saveStatus.textContent = "已清空服务端暂存，可以重新作答。";
+      window.scrollTo({top:0,behavior:"smooth"});
+    }
+
+    submitBtn.addEventListener("click",submitQuiz);
+    draftBtn.addEventListener("click",temporarySubmit);
+    document.getElementById("resetBtn").addEventListener("click",resetQuiz);
+    document.getElementById("copyBtn").addEventListener("click",copyMarkdown);
+    document.getElementById("homeBtn").addEventListener("click",async() => {
+      const saved = await saveState(true);
+      if (saved || window.confirm("进度尚未保存成功，确定仍要返回题库吗？")) location.href = "/";
+    });
+    restoreQuiz();
+  </script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+data/
+run/
+__pycache__/
+*.py[cod]
+.env
+*.db
+*.db-*

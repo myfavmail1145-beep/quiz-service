@@ -1,0 +1,82 @@
+from __future__ import annotations
+
+import copy
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+from quizlib import QuizError, QuizStore, load_quiz_zip, validate_payload
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class QuizBackendTest(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.store = QuizStore(Path(self.temp.name) / "test.db")
+        self.payload = load_quiz_zip((ROOT / "examples" / "hsp-068-081.zip").read_bytes())
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_sample_import_and_reimport(self):
+        self.assertEqual(len(self.payload["questions"]), 20)
+        self.assertEqual({q["type"] for q in self.payload["questions"]}, {"choice", "fill", "short", "practical"})
+        first = self.store.import_quiz(self.payload, "sample.zip")
+        second = self.store.import_quiz(self.payload, "sample-v2.zip")
+        self.assertEqual(first["import_count"], 1)
+        self.assertEqual(second["import_count"], 2)
+        self.assertEqual(second["import_filename"], "sample-v2.zip")
+
+    def test_state_roundtrip_and_summary(self):
+        self.store.import_quiz(self.payload, "sample.zip")
+        state = self.store.save_state("hsp-068-081", {
+            "mode": "draft", "graded": ["q1", "q9", "q13"],
+            "answers": {"q1": 2, "q9": ["ps -ef", "PPID"], "q13": "先取证"},
+            "selfScores": {"q13": "6"},
+        })
+        self.assertEqual(state["answers"]["q10"], [""])
+        restored = self.store.get_quiz("hsp-068-081")["state"]
+        self.assertEqual(restored["answers"]["q1"], 2)
+        self.assertEqual(restored["selfScores"]["q13"], "6")
+        summary = self.store.get_quiz_summary("hsp-068-081")
+        self.assertEqual(summary["answered"], 3)
+        self.assertEqual(summary["graded_count"], 3)
+        self.store.reset_state("hsp-068-081")
+        self.assertIsNone(self.store.get_quiz("hsp-068-081")["state"])
+
+    def test_final_requires_all_questions_graded(self):
+        self.store.import_quiz(self.payload, "sample.zip")
+        with self.assertRaises(QuizError):
+            self.store.save_state("hsp-068-081", {"mode": "final", "graded": ["q1"], "answers": {}, "selfScores": {}})
+
+    def test_validation_rejects_duplicate_ids_and_scripts(self):
+        bad = copy.deepcopy(self.payload)
+        bad["questions"][1]["id"] = bad["questions"][0]["id"]
+        with self.assertRaises(QuizError):
+            validate_payload(bad)
+        bad = copy.deepcopy(self.payload)
+        bad["questions"][0]["scenario"] = "<script>alert(1)</script>"
+        with self.assertRaises(QuizError):
+            validate_payload(bad)
+
+    def test_bad_zip_and_missing_quiz(self):
+        with self.assertRaises(QuizError):
+            load_quiz_zip(b"not a zip")
+        path = Path(self.temp.name) / "missing.zip"
+        with zipfile.ZipFile(path, "w") as zf:
+            zf.writestr("other.json", "{}")
+        with self.assertRaises(QuizError):
+            load_quiz_zip(path.read_bytes())
+
+    def test_delete_quiz(self):
+        self.store.import_quiz(self.payload, "sample.zip")
+        self.store.delete_quiz("hsp-068-081")
+        with self.assertRaises(QuizError):
+            self.store.get_quiz("hsp-068-081")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,428 @@
+{
+  "id": "hsp-068-081",
+  "title": "进程、服务与网络监控生产排错综合练习卷",
+  "description": "韩顺平 Linux 068–081｜选择、填空、简答、动手实操；Debian 12 与现代生产延伸。",
+  "source_range": "notes_hsp_01_67.md · 068–081",
+  "questions": [
+    {
+      "id": "q1",
+      "type": "choice",
+      "points": 3,
+      "answer": 2,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "069 ps 指令详解",
+      "title": "虚拟内存告警，是否等于物理内存被打爆？",
+      "scenario": "<div class=\"scenario\"><p>监控平台只按 <code>VSZ &gt; 512 MiB</code> 告警，值班员认为进程已经实际占用了 512 MiB 以上内存，准备立即强杀。实测输出：</p></div><pre>$ ps -p 12623 -o pid,ppid,stat,vsz,rss,time,args\n    PID    PPID STAT    VSZ   RSS     TIME COMMAND\n  12623   12620 S    541036  7912 00:00:00 python3 -c import mmap,time; m=mmap.mmap(-1,512*1024*1024); time.sleep(600)</pre>",
+      "options": [
+        "<strong>A.</strong> 是。<code>VSZ=541036</code> 就是物理内存占用，应立即 <code>kill -9 12623</code>",
+        "<strong>B.</strong> 是。<code>TIME=00:00:00</code> 表示进程刚启动，内存一定会继续线性增长",
+        "<strong>C.</strong> 不能这样判断。<code>RSS</code> 才接近驻留物理内存；应结合可用内存和连续采样确认，而不是只凭 VSZ 强杀",
+        "<strong>D.</strong> <code>STAT=S</code> 表示 stopped，停止的进程不可能再占用内存"
+      ],
+      "reasons": [
+        "VSZ 包含虚拟地址空间中的映射和预留，不等于已经驻留 RAM 的页面；题干没有构成强杀依据。",
+        "TIME 是累计 CPU 时间，不是启动后的墙钟时长，也不能据此推断内存泄漏。",
+        "正确。本题 RSS 约 7912 KiB，远小于 VSZ。生产上还要看 MemAvailable、应用指标和趋势；RSS 也不是全部内存成本的完美单一指标。",
+        "S 是可中断睡眠，stopped 通常为 T。睡眠进程仍可保留内存。"
+      ],
+      "legacy": "ps 字段仍是核心，但不要把 VSZ 当 RSS、把 TIME 当运行时长，更不要看见大数值就直接 kill -9。"
+    },
+    {
+      "id": "q2",
+      "type": "choice",
+      "points": 3,
+      "answer": 1,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "070–072 父子进程、终止进程、pstree",
+      "title": "同名 worker 有一个卡住，怎样避免误伤健康实例？",
+      "scenario": "<div class=\"scenario\"><p>两个 <code>report-worker</code> 由同一个测试父进程启动。已确认 <strong>PID 12627 卡住，12628 正常</strong>：</p></div><pre>$ pstree -p 12624\nbash(12624)-+-report-worker(12627)\n            \\&#96;-report-worker(12628)</pre>",
+      "options": [
+        "<strong>A.</strong> 先 <code>kill -TERM 12624</code>；父进程退出一定会自动清理全部子进程",
+        "<strong>B.</strong> 核对 PID 后先 <code>kill -TERM 12627</code>，观察退出与业务清理；超时仍存活时再次确认身份，再把 SIGKILL 作为最后手段",
+        "<strong>C.</strong> 直接 <code>killall -9 report-worker</code>，因为同名进程中总有一个会正常退出",
+        "<strong>D.</strong> 第一时间 <code>kill -KILL 12627</code>，这样更能保证数据完整落盘"
+      ],
+      "reasons": [
+        "父进程退出并不保证子进程自动退出；子进程可能被收养并继续运行。",
+        "正确。SIGTERM 给进程清理和有序退出的机会；先核对 PID/PPID/启动命令，再验证目标退出。",
+        "killall 会同时命中健康的 12628；-9 又跳过了有序退出。",
+        "SIGKILL 不可捕获，可能打断缓冲刷新、事务或锁释放，不能保证数据完整性。"
+      ],
+      "legacy": "“杀父进程会连同所有子进程一起结束”不是通用保证。生产上优先精确 PID、默认 TERM、验证结果，最后才考虑 KILL。"
+    },
+    {
+      "id": "q3",
+      "type": "choice",
+      "points": 3,
+      "answer": 2,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "073–076 服务、target 与 systemctl",
+      "title": "现在运行与下次开机自启，是同一件事吗？",
+      "scenario": "<div class=\"scenario\"><p>以下 <code>cron</code> 输出展示了“当前状态”和“自启状态”两个维度：</p></div><pre>$ systemctl is-active cron\nactive\n$ systemctl is-enabled cron\nenabled</pre><div class=\"scenario\"><p>新部署的 <code>quiz-web.service</code> 当前为 <strong>inactive + disabled</strong>。工单要求“现在恢复访问，并确保以后重启系统自动启动”。哪项最完整？</p></div>",
+      "options": [
+        "<strong>A.</strong> 只执行 <code>sudo systemctl start quiz-web</code>；start 会自动永久写入自启配置",
+        "<strong>B.</strong> 只执行 <code>sudo systemctl enable quiz-web</code>；enable 一定同时立即启动服务",
+        "<strong>C.</strong> 先检查 unit 和日志，确认可启动后执行 <code>sudo systemctl enable --now quiz-web</code>，再分别验证 is-active、is-enabled 与业务请求",
+        "<strong>D.</strong> 设置默认 <code>multi-user.target</code> 并重启整机，默认 target 会修复任意服务的 disabled 状态"
+      ],
+      "reasons": [
+        "start 影响当前运行状态，不负责设置开机自启。",
+        "enable 配置启动依赖/链接，不等同于现在启动。",
+        "正确。先取证排除配置错误，再 enable --now 同时处理两个维度，最后做状态和业务双重验证。",
+        "系统默认 target 不会替你把 disabled 服务变成 enabled，更不应为单服务故障盲目重启。"
+      ],
+      "legacy": "现代 Debian 使用 systemctl，而非 service/chkconfig。multi-user.target 与 graphical.target 不替代单个单元的 enable/disable。"
+    },
+    {
+      "id": "q4",
+      "type": "choice",
+      "points": 3,
+      "answer": 1,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "073、077、080 服务、防火墙与网络状态",
+      "title": "防火墙已放行，外部仍连接失败，监听地址说明什么？",
+      "scenario": "<div class=\"scenario\"><p>客户端访问 <code>192.168.173.129:18080</code> 失败。已确认路由正常、防火墙已放行，本机访问 <code>127.0.0.1:18080</code> 成功。服务器实测：</p></div><pre>$ ss -ltnp 'sport = :18080'\nState  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess\nLISTEN 0      5          127.0.0.1:18080      0.0.0.0:*    users:((\"python3\",pid=12625,fd=3))</pre>",
+      "options": [
+        "<strong>A.</strong> 关闭整个 firewalld，因为 LISTEN 已证明服务对所有网卡开放",
+        "<strong>B.</strong> 进程只绑定回环地址；确认确实需要对 LAN 提供访问后，修改应用监听地址并重启/重载，再用 ss 和外部请求验证",
+        "<strong>C.</strong> 这是 TIME_WAIT 过多导致的，应直接调内核参数",
+        "<strong>D.</strong> ping 通就代表任意 TCP 端口都已监听，只需重试客户端"
+      ],
+      "reasons": [
+        "127.0.0.1:18080 明确不是对所有网卡开放；关闭防火墙未针对根因，还扩大暴露面。",
+        "正确。按安全需求绑定到指定 LAN 地址或 0.0.0.0，并保持最小防火墙放行。",
+        "题干没有 TIME_WAIT 证据；本机能连、外部不能连与回环绑定吻合。",
+        "ICMP 连通不等于 TCP 服务监听，更不代表绑定地址和应用层正确。"
+      ],
+      "legacy": "课程的 netstat -anp 仅作历史了解；Debian 12 推荐 ss -ltnp。不要混写多套防火墙规则。"
+    },
+    {
+      "id": "q5",
+      "type": "choice",
+      "points": 3,
+      "answer": 1,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "078–079 top 动态监控",
+      "title": "一次快照没抓到峰值，如何留下连续证据？",
+      "scenario": "<div class=\"scenario\"><p>某 PID 被怀疑有间歇性 CPU 峰值，但单次检查正常。当前有 4 个逻辑 CPU，实测快照如下：</p></div><pre>$ nproc\n4\n$ top -b -n 1 -p 12623\ntop - 18:21:58 up  8:34,  0 user,  load average: 0.00, 0.00, 0.00\n任务:   1 total,   0 running,   1 sleeping,   0 stopped,   0 zombie\n%Cpu(s):  0.0 us,  0.0 sy,  0.0 ni,100.0 id,  0.0 wa,  0.0 hi,  0.0 si,  0.0 st\nMiB Mem :   7905.6 total,   6928.9 free,    748.4 used,    483.8 buff/cache\nMiB Swap:    977.0 total,    977.0 free,      0.0 used.   7157.2 avail Mem\n\n 进程号 USER      PR  NI    VIRT    RES    SHR    %CPU  %MEM     TIME+ COMMAND\n  12623 debian    20   0  541036   7912   5280 S   0.0   0.1   0:00.00 python3</pre><div class=\"scenario\"><p>要把该 PID 的<strong>连续 5 次、间隔 1 秒</strong>的样本写入无人值守日志，哪项最合适？</p></div>",
+      "options": [
+        "<strong>A.</strong> 只保存一次 <code>ps -p 12623 -o pid,%cpu,%mem,args</code>，单点结果足以证明从未出现峰值",
+        "<strong>B.</strong> 执行 <code>top -b -d 1 -n 5 -p 12623</code> 并保存输出，同时结合故障时间窗的其他指标分析",
+        "<strong>C.</strong> 执行 <code>top -b -n 1 -p 12623</code>，top 会自动生成五次采样",
+        "<strong>D.</strong> 直接在 top 中按 <code>k</code> 并输入 9，先终止进程就能反推历史峰值"
+      ],
+      "reasons": [
+        "ps 是快照，单次为 0 不能证明过去或未来没有峰值。",
+        "正确。-b 适合重定向日志，-d 1 设置间隔，-n 5 限定五次，-p 聚焦目标 PID。",
+        "-n 1 明确只迭代一次。",
+        "终止进程不能补回历史证据，还会破坏现场。"
+      ],
+      "legacy": "top 中 P/M/N 排序、u 过滤用户、q 退出。不要机械套用“三项 load average 平均超过 0.7”的旧阈值，应结合 CPU 数和趋势。"
+    },
+    {
+      "id": "q6",
+      "type": "choice",
+      "points": 3,
+      "answer": 2,
+      "source": "生产延伸扩展: systemd 服务、top 内存监控与 OOM/cgroup 资源限制",
+      "chapter": "关联 073–079",
+      "title": "服务在内存耗尽后消失，怎样处置才不掩盖根因？",
+      "scenario": "<div class=\"scenario\"><p>值班记录：节点内存耗尽后，<code>quiz-worker.service</code> 主进程消失，日志出现 <code>oom-kill</code>；随后 systemd 又拉起新 PID，但不久再次异常。团队尚未确认是应用泄漏、流量增长，还是内存限额不合理。</p></div>",
+      "options": [
+        "<strong>A.</strong> 立即执行 <code>echo 3 &gt; /proc/sys/vm/drop_caches</code> 并重启整机；清缓存可以修复应用内存泄漏",
+        "<strong>B.</strong> 只把 <code>Restart=always</code> 调得更激进，无需保留日志和退出原因",
+        "<strong>C.</strong> 先用 journalctl、systemctl status 和内核日志确认 OOM 证据，结合运行期内存趋势定位；再修复应用或评估合理 MemoryMax，并做受控重启与验证",
+        "<strong>D.</strong> 对所有同名进程执行 killall -9，再关闭监控告警；新 PID 出现即证明根因消失"
+      ],
+      "reasons": [
+        "drop_caches 不能修复应用泄漏，也会扰动生产性能；盲目重启破坏现场。",
+        "自动重启是恢复手段，不是根因修复；无退避重启可能形成崩溃风暴。",
+        "正确。运行期可结合 systemctl show quiz-worker -p MemoryCurrent -p MemoryMax 和应用指标；MemoryMax 是边界保护，不替代修复泄漏。",
+        "误杀与关闭告警都会掩盖问题，新 PID 不代表服务健康。"
+      ],
+      "legacy": "可通过 systemctl edit 编写 MemoryMax drop-in；修改前备份，daemon-reload 后受控重启。不要把无限 Restart 或清缓存当根治。"
+    },
+    {
+      "id": "q7",
+      "type": "choice",
+      "points": 3,
+      "answer": 0,
+      "source": "生产延伸扩展: 网络状态、TIME_WAIT 与短连接治理",
+      "chapter": "关联 080–081",
+      "title": "健康检查产生大量 TIME_WAIT，是否必须马上“调内核消灭”？",
+      "scenario": "<div class=\"scenario\"><p>某服务每次健康检查都新建一条短 TCP 连接。监控发现 <code>TIME-WAIT</code> 数量增加，但当前没有端口耗尽或连接失败的证据。开发准备照老博客开启 <code>tcp_tw_recycle</code>。</p></div>",
+      "options": [
+        "<strong>A.</strong> 先用 ss -s 与 ss -tan state time-wait 核对四元组、主动关闭侧和客户端行为；若根因是短连接，优先修复连接复用/keep-alive，再持续观测",
+        "<strong>B.</strong> 直接开启 tcp_tw_recycle；它在现代 Linux 上仍是通用推荐，且 NAT 下没有副作用",
+        "<strong>C.</strong> 直接 kill 监听进程，历史 TIME_WAIT 会同时消失且业务不受影响",
+        "<strong>D.</strong> TIME_WAIT 本身就是木马证据，应立即断网重装系统"
+      ],
+      "reasons": [
+        "正确。TIME_WAIT 是 TCP 正常状态，先确认数量、四元组和故障相关性，再治理频繁短连接。",
+        "tcp_tw_recycle 已从 Linux 4.12 起移除，且在 NAT 场景有严重兼容性问题。",
+        "TIME_WAIT 对应已关闭连接，不等于监听 socket；杀监听进程会破坏业务。",
+        "状态本身不是入侵证据，安全排查也应先收集连接、进程、日志与流量证据。"
+      ],
+      "legacy": "旧教程的 netstat 仅作历史了解；现代工具用 ss。不要把 tcp_tw_reuse/tcp_tw_recycle 当成无需分析的通用加速器。"
+    },
+    {
+      "id": "q8",
+      "type": "choice",
+      "points": 3,
+      "answer": 1,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "077 防火墙端口管理（Debian polkit 差异）",
+      "title": "防火墙服务是 active，为什么查询却报 Authorization failed？",
+      "scenario": "<div class=\"scenario\"><p>普通用户需要核对 <code>18080/tcp</code> 的运行时与永久放行状态，实测：</p></div><pre>$ firewall-cmd --state\nAuthorization failed.\n    Make sure polkit agent is running or run the application as superuser.\n$ systemctl is-active firewalld\nactive</pre>",
+      "options": [
+        "<strong>A.</strong> active 与 Authorization failed 矛盾，说明 firewalld 已损坏，应立即 disable 并清空规则",
+        "<strong>B.</strong> 这是普通用户授权不足，不代表服务停了；使用 sudo 分别执行 --state、--query-port 与 --permanent --query-port，核对运行时和永久配置",
+        "<strong>C.</strong> 该报错证明 18080 已关闭，直接重启整机即可同时修复授权和端口",
+        "<strong>D.</strong> 执行 <code>iptables -F</code> 绕过 polkit，清空规则后就不必再查询"
+      ],
+      "reasons": [
+        "systemctl 的 active 与防火墙管理接口授权是两个层面，报错不构成清规则依据。",
+        "正确。sudo firewall-cmd --state、sudo firewall-cmd --query-port=18080/tcp、sudo firewall-cmd --permanent --query-port=18080/tcp 分别回答服务状态、当前运行时规则与永久规则。",
+        "授权失败不能推出端口状态，重启也不是通用修复。",
+        "iptables -F 是破坏性旧写法，会绕过现有管理面并可能切断业务。"
+      ],
+      "legacy": "查询与修改防火墙时先明确权限和现有管理面。永久修改应有快照并执行 firewall-cmd --reload；不要用 iptables -F 代替排错。"
+    },
+    {
+      "id": "q9",
+      "type": "fill",
+      "points": 4,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "069–070 ps 与父子进程",
+      "title": "填空：追踪异常会话的父进程",
+      "scenario": "<div class=\"scenario\"><p>值班员需要以全格式列出系统中的所有进程，再根据父进程列追踪一个异常会话。补全命令和列名（每空 2 分）。</p></div>",
+      "blanks": [
+        {
+          "label": "空 1：完整命令",
+          "placeholder": "例如：ps …",
+          "accepted": [
+            "ps -ef",
+            "ps -e -f"
+          ],
+          "answer": "ps -ef",
+          "why": "-e 显示所有进程，-f 使用全格式输出。"
+        },
+        {
+          "label": "空 2：父进程 ID 的列名",
+          "placeholder": "三个大写字母",
+          "accepted": [
+            "PPID"
+          ],
+          "answer": "PPID",
+          "why": "PID 是当前进程号，PPID 才是父进程号。"
+        }
+      ],
+      "legacy": "ps -ef 与 ps -e -f 都可接受；生产排错可用 pstree -ap 进一步确认层级，不要只按进程名猜测父子关系。"
+    },
+    {
+      "id": "q10",
+      "type": "fill",
+      "points": 4,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "076 systemctl 启停与自启",
+      "title": "填空：一条命令同时恢复当前服务和开机自启",
+      "scenario": "<div class=\"scenario\"><p>已确认 <code>quiz-web.service</code> 配置正确，但当前 inactive、disabled。补全命令，使其<strong>立即启动并设置开机自启</strong>：</p><pre>sudo systemctl [在此填写] quiz-web</pre></div>",
+      "blanks": [
+        {
+          "label": "空 1：systemctl 子命令与选项",
+          "placeholder": "子命令 + 选项",
+          "accepted": [
+            "enable --now"
+          ],
+          "answer": "enable --now",
+          "why": "enable 设置自启，--now 同时立即启动。"
+        }
+      ],
+      "legacy": "单独的 start 只处理当前状态，单独的 enable 只处理启动配置；不要用 reboot 代替服务级操作。"
+    },
+    {
+      "id": "q11",
+      "type": "fill",
+      "points": 4,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "080 网络状态监控（现代 ss）",
+      "title": "填空：只查看指定 TCP 监听端口及进程",
+      "scenario": "<div class=\"scenario\"><p>外部无法访问 18080，你需要查看 TCP 监听、数字端口及对应进程。补全现代命令的选项部分：</p><pre>ss [在此填写] 'sport = :18080'</pre></div>",
+      "blanks": [
+        {
+          "label": "空 1：ss 选项",
+          "placeholder": "监听 + TCP + 数字 + 进程",
+          "accepted": [
+            "-ltnp",
+            "-lntp",
+            "-ltn -p",
+            "-lnt -p",
+            "-l -t -n -p"
+          ],
+          "answer": "-ltnp",
+          "why": "-l 监听、-t TCP、-n 数字地址/端口、-p 进程。"
+        }
+      ],
+      "legacy": "这些选项组合均已验证可执行。老旧 netstat -anp 仅作历史对比；普通用户对其他用户的进程可能看不到完整 PID 信息，需要再用 sudo。"
+    },
+    {
+      "id": "q12",
+      "type": "fill",
+      "points": 4,
+      "source": "生产延伸扩展: journalctl 与 OOM 证据分层",
+      "chapter": "关联 073–079",
+      "title": "填空：分别提取应用日志和内核 OOM 证据",
+      "scenario": "<div class=\"scenario\"><p>怀疑 <code>quiz-worker</code> 被 OOM Killer 终止。分别写出查看<strong>本次启动以来该 unit 日志</strong>和<strong>本次启动以来内核日志</strong>的命令（每空 2 分）。</p></div>",
+      "blanks": [
+        {
+          "label": "空 1：应用 unit 日志",
+          "placeholder": "journalctl …",
+          "accepted": [
+            "journalctl -u quiz-worker -b",
+            "journalctl -b -u quiz-worker",
+            "journalctl -u quiz-worker -b --no-pager",
+            "journalctl -b -u quiz-worker --no-pager",
+            "journalctl -u quiz-worker --no-pager -b"
+          ],
+          "answer": "journalctl -u quiz-worker -b --no-pager",
+          "why": "-u 按 unit 过滤，-b 限定本次启动。"
+        },
+        {
+          "label": "空 2：内核日志",
+          "placeholder": "journalctl …",
+          "accepted": [
+            "journalctl -k -b",
+            "journalctl -b -k",
+            "journalctl -k -b --no-pager",
+            "journalctl -b -k --no-pager",
+            "journalctl -k --no-pager -b"
+          ],
+          "answer": "journalctl -k -b --no-pager",
+          "why": "-k 只看内核消息，可再结合 OOM 关键词检索。"
+        }
+      ],
+      "legacy": "应用日志和内核日志要交叉验证；只看到进程消失不能直接宣布 OOM。可加 -n 100 限制行数，生产上避免无边界刷日志。"
+    },
+    {
+      "id": "q13",
+      "type": "short",
+      "points": 7,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "071–073、080 进程终止、SSH 服务与连接状态",
+      "title": "简答：一个 SSH 会话异常，是否应该直接重启整个 SSH 服务？",
+      "scenario": "<div class=\"scenario\"><p>你通过 SSH 排查 Debian 服务器。另一个同事说“某个远程会话很卡”，便准备执行 <code>sudo systemctl restart ssh</code>。目前尚未确认是网络、单个会话、sshd 主进程还是系统负载问题。请写出你的取证顺序、处置原则和恢复验证方法。</p></div>",
+      "keyPoints": [
+        "<strong>先保留现场（2 分）：</strong>用 ss 查看 22 端口监听与已建立连接，用 ps/pstree 核对 sshd 主进程、会话 PID/PPID，并看 systemctl status ssh 和 journalctl -u ssh -b。",
+        "<strong>区分故障层（2 分）：</strong>结合 ping/路由、top 与客户端侧证据，区分网络、系统负载、单会话和服务主进程，避免从一个“卡”字直接推出重启。",
+        "<strong>最小影响处置（2 分）：</strong>若确属异常会话，在授权后只对确认的会话 PID 先发 TERM；不得从唯一远程连接盲目杀 sshd 主进程或重启服务。关键变更应准备控制台或第二条验证连接。",
+        "<strong>验证（1 分）：</strong>确认目标会话消失、其他会话不受影响，ss 仍监听 22，并从第二条连接验证能新建登录。"
+      ],
+      "pitfalls": "常见误区是把 Debian 12 的 ssh.service 写成课程 CentOS 的 sshd.service，或把杀父进程当成清理所有会话的安全方法。",
+      "legacy": "课程中的 netstat 可用 ss 替代；服务名按发行版实际 unit 为准。先开第二条连接再验证，不要在唯一 SSH 会话里做可能断连的操作。",
+      "copyAnswer": "取证：ss 查看 22 监听/连接，ps/pstree 核对主进程和会话 PID/PPID，systemctl status ssh 与 journalctl -u ssh -b，并结合网络和 top。\n根因：区分网络、负载、单会话、主进程。\n处置：授权后对确认会话 PID 先 TERM；不要在唯一连接里重启/杀主 sshd。\n验证：其他会话不受影响，22 仍监听，第二条 SSH 可新建。Debian 服务名是 ssh.service。"
+    },
+    {
+      "id": "q14",
+      "type": "short",
+      "points": 7,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "078–079 top 负载、CPU 与任务状态",
+      "title": "简答：load 上升但 us 不高，为什么优先怀疑 I/O？",
+      "scenario": "<div class=\"scenario\"><p>一台 4 逻辑 CPU 服务器的监控显示：load average 为 <strong>6.2 / 4.8 / 2.1</strong>，CPU 的 <code>us=10%</code>、<code>sy=5%</code>、<code>id=20%</code>、<code>wa=60%</code>，多个进程为 D 状态。请解释趋势与主要矛盾，并给出下一步只读取证和恢复验证思路。</p></div>",
+      "keyPoints": [
+        "<strong>读趋势（2 分）：</strong>1 分钟高于 5/15 分钟，说明近期压力上升；负载应结合 4 个逻辑 CPU 和运行/不可中断任务分析，不能套用“平均超过 0.7”的固定阈值。",
+        "<strong>抓主要矛盾（2 分）：</strong>wa=60% 且有 D 状态任务，强烈指向 I/O 等待或存储/底层设备问题，而不是单纯用户态 CPU 计算不足。",
+        "<strong>只读取证（2 分）：</strong>用 top 连续采样，ps 过滤 D 状态并记录 PID/PPID/wchan，结合 journalctl -k -b、df -h、df -i 及存储/虚拟化层指标定位进程和设备。",
+        "<strong>处置与验证（1 分）：</strong>先处理已确认的磁盘、文件系统或 I/O 阻塞根因，不盲目重启/强杀；恢复后复查 wa、D 任务数、load 趋势和业务时延。"
+      ],
+      "pitfalls": "D 状态通常不可被信号立即唤醒，kill -9 不一定解决底层 I/O 阻塞；load 高也不等于 CPU 一定繁忙。",
+      "legacy": "可使用 ps -eo pid,ppid,stat,wchan:24,args | awk '$3 ~ /^D/ || NR==1' 聚焦 D 状态。旧式“负载三数平均”规则不能替代趋势和 I/O 证据。",
+      "copyAnswer": "趋势：1 分钟高于 5/15 分钟，近期压力上升，按 4 CPU 与 R/D 任务判断。\n根因：wa 60% 加 D 状态，优先排查 I/O/存储，不是单纯 us CPU。\n取证：top 连续采样；ps 记录 D 状态 PID/PPID/wchan；journalctl -k -b、df -h、df -i 与底层存储指标。\n验证：处理确认根因后复查 wa、D 数、load 和业务时延，不盲目 kill/reboot。"
+    },
+    {
+      "id": "q15",
+      "type": "short",
+      "points": 7,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "073–076、080 服务启动失败与端口冲突",
+      "title": "简答：quiz-web 启动失败，疑似 18080 已被占用",
+      "scenario": "<div class=\"scenario\"><p>执行 <code>systemctl start quiz-web</code> 后服务进入 failed。同事建议“找到 18080 的 PID 全部 kill -9，再重启服务器”。请写出更安全的排错步骤，并说明如果端口属于其他业务该怎么处理。</p></div>",
+      "keyPoints": [
+        "<strong>读取失败证据（2 分）：</strong>先看 systemctl status quiz-web --no-pager -l 与 journalctl -u quiz-web -b --no-pager，并用 systemctl cat 核对实际 ExecStart。",
+        "<strong>确认端口归属（2 分）：</strong>用 ss -ltnp 'sport = :18080' 找到监听，再用 ps -p PID -o user,pid,ppid,stat,args 和 pstree 查明进程身份，不能按端口号直接杀。",
+        "<strong>分类修复（2 分）：</strong>若是确认无用的自有残留进程，先 TERM 并验证；若属于其他业务，为 quiz-web 选择空闲端口、修改 unit/防火墙，或按变更流程协调原服务，不能抢占。",
+        "<strong>恢复验证（1 分）：</strong>daemon-reload 后受控启动，检查 is-active、is-enabled、日志、ss、本机和真实客户端 curl。"
+      ],
+      "pitfalls": "“端口冲突”只是假设，必须先由日志和 ss 证明；杀监听进程可能把正常业务变成真正故障。",
+      "legacy": "现代排错以 systemctl/journalctl/ss 为主，不推荐 service、netstat 或清空防火墙来绕过冲突。",
+      "copyAnswer": "取证：status、journalctl、systemctl cat 查失败原因；ss -ltnp 查 18080，再用 ps/pstree 查 PID 归属。\n修复：自有残留先 TERM；其他业务占用时更换 quiz-web 空闲端口并同步 unit/防火墙，或走变更协调。\n验证：daemon-reload，受控启动；is-active/is-enabled、日志、ss、本机与客户端 curl。禁止按端口直接 kill -9。"
+    },
+    {
+      "id": "q16",
+      "type": "short",
+      "points": 7,
+      "source": "生产延伸扩展: systemd 自动重启、NRestarts 与 start rate limiting",
+      "chapter": "关联 073–076",
+      "title": "简答：PID 不断变化，服务是在“恢复”还是崩溃循环？",
+      "scenario": "<div class=\"scenario\"><p>监控发现 <code>quiz-worker</code> 每隔约 2 秒出现一个新 PID，<code>NRestarts</code> 持续增长，最后出现 <code>start-limit-hit</code>。请说明如何判断、如何安全修复，以及怎样设置有退避和上限的自动重启。</p></div>",
+      "keyPoints": [
+        "<strong>确认循环（2 分）：</strong>用 systemctl status、journalctl -u quiz-worker -b 和 systemctl show -p NRestarts -p ActiveState -p SubState -p Result 对照时间、退出码和重启次数。",
+        "<strong>先修根因（2 分）：</strong>保留日志，必要时按变更流程暂停异常服务，修复配置、依赖或应用错误；reset-failed 只能清状态，不能消除故障。",
+        "<strong>配置边界（2 分）：</strong>用 drop-in 设置 [Service] Restart=on-failure、RestartSec=5s，并在 [Unit] 设置 StartLimitIntervalSec=60s、StartLimitBurst=3，避免无限快速拉起。",
+        "<strong>验证（1 分）：</strong>systemd-analyze verify、daemon-reload、reset-failed 后受控启动，观察 NRestarts、日志与业务健康，而不是只看出现新 PID。"
+      ],
+      "pitfalls": "Restart=always 会在部分正常退出场景也重启；StartLimitIntervalSec/StartLimitBurst 放在 [Unit]，Restart/RestartSec 放在 [Service]，不要混写。",
+      "legacy": "生产自动恢复应同时有退避、启动频率上限和告警。旧式循环写 while true 重启脚本无法替代 systemd 的状态与日志证据。",
+      "copyAnswer": "判断：status、journalctl、show NRestarts/ActiveState/SubState/Result 确认退出与重启循环。\n修复：保留日志，修复配置/依赖/应用；reset-failed 不是根治。\n边界：drop-in 的 [Service] Restart=on-failure、RestartSec=5s；[Unit] StartLimitIntervalSec=60s、StartLimitBurst=3。\n验证：verify、daemon-reload、reset-failed、受控启动，观察 NRestarts、日志和业务。"
+    },
+    {
+      "id": "q17",
+      "type": "practical",
+      "points": 8,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "068–072、078–079 进程证据采集",
+      "title": "实操一：为间歇性异常进程制作可交接的证据快照",
+      "scenario": "<div class=\"scenario\"><p>请启动两个测试 worker，对其中一个收集 PID、PPID、状态、CPU 时间、进程树和连续 top 样本，形成 <code>evidence.txt</code>。在证据保存前不要终止目标；完成后正常清理全部测试进程。</p></div>\n          <details class=\"setup\"><summary>展开：初始化安全练习进程</summary><pre>ssh debian\nmkdir -p ~/lab/qt068081/process\ncp /bin/sleep ~/lab/qt068081/process/report-worker\ncd ~/lab/qt068081/process\n./report-worker 600 & echo $! &gt; worker.pid\n./report-worker 600 & echo $! &gt; keep.pid</pre></details>\n          <div class=\"task-box\"><strong>8 分验收项</strong><ol><li>（2 分）用 ps 记录两个 PID 的 USER、PID、PPID、STAT、TIME 和完整命令，确认没有选错目标。</li><li>（2 分）用 pstree 记录关系，并用 top 批处理模式采集 worker 连续 3 次、间隔 1 秒的样本。</li><li>（2 分）证据统一写入 evidence.txt，能说明 TIME 与墙钟运行时间不同，单点 CPU 为 0 不能排除间歇峰值。</li><li>（2 分）读取证据确认完整后，用 TERM 清理两个测试进程并删除实验文件，不动系统服务。</li></ol></div>",
+      "answerHtml": "<div class=\"step\"><div class=\"step-title\">① 现场取证与根因定位</div><pre>cd ~/lab/qt068081/process\nworker=$(cat worker.pid)\nkeep=$(cat keep.pid)\n{\n  printf '采集时间：'; date\n  printf 'worker=%s keep=%s\\n' \"$worker\" \"$keep\"\n  ps -o user,pid,ppid,stat,etime,time,args -p \"$worker\",\"$keep\"\n  pstree -ap \"$worker\"\n  top -b -d 1 -n 3 -p \"$worker\"\n} &gt; evidence.txt</pre><p>etime 是墙钟运行时长，TIME 是累计 CPU 时间；top 的三次采样比单点 ps 更适合交接间歇性问题。</p></div>\n          <div class=\"step repair\"><div class=\"step-title\">② 快照保护与安全处理</div><p>本题只读取并保存自己创建的测试进程状态，无需系统快照。证据未保存前不要 kill；真实业务如需终止，应另行审批。</p><pre>test -s evidence.txt\nless evidence.txt\nps -o pid,ppid,stat,args -p \"$worker\",\"$keep\"</pre></div>\n          <div class=\"step\"><div class=\"step-title\">③ 效果验证、清理与历史对比</div><pre>grep -E 'worker=|report-worker|load average' evidence.txt\nkill -TERM \"$worker\" \"$keep\"\nwait \"$worker\" 2&gt;/dev/null || true\nwait \"$keep\" 2&gt;/dev/null || true\nps -p \"$worker\",\"$keep\" -o pid,stat,args || true\ncd ~\nrm -f ~/lab/qt068081/process/{worker.pid,keep.pid,report-worker,evidence.txt}\nrmdir ~/lab/qt068081/process</pre><p>若需要保留交接材料，先按课程要求归档 evidence.txt，再删除；不要把包含敏感命令行的证据直接发到公共频道。</p></div>",
+      "legacy": "ps -aux | grep 容易混入 grep 自身，top -n 1 又不能证明趋势。精确 ps -p、pstree 和 top -b 连续采样更适合交接；老旧“先杀再看”不是取证。",
+      "copyAnswer": "取证：读取 worker/keep PID；ps 记录 user,pid,ppid,stat,etime,time,args；pstree；top -b -d 1 -n 3 -p \"$worker\"；统一保存 evidence.txt。\n处理：证据保存前不 kill，test -s 并 less 检查。\n验证/清理：grep 核对证据，TERM 两个测试进程，确认消失，按需归档后清理实验文件。\n自评：ps 2 分、树和 top 2 分、证据解释 2 分、安全清理 2 分。"
+    },
+    {
+      "id": "q18",
+      "type": "practical",
+      "points": 8,
+      "highRisk": true,
+      "source": "课堂笔记: notes_hsp_01_67.md",
+      "chapter": "068、073–077、080 后台服务、systemctl、防火墙与端口",
+      "title": "实操二：把前台静态页迁移为可自启、可受控访问的服务",
+      "scenario": "<div class=\"scenario\"><p>同事此前用前台 <code>python3 -m http.server</code> 提供静态页，SSH 一断服务就消失。请交给 systemd 管理：监听 <code>0.0.0.0:18080</code>、当前启动、开机自启，并在现有 firewalld 中只永久放行 <code>18080/tcp</code>。</p></div>\n          <details class=\"setup\"><summary>展开：准备静态页</summary><pre>ssh debian\nmkdir -p ~/lab/qt068081/web\nprintf 'quiz-web OK\\n' &gt; ~/lab/qt068081/web/index.html</pre></details>\n          <div class=\"task-box\"><strong>8 分验收项</strong><ol><li>（2 分）修改前确认端口、同名 unit、防火墙状态和规则，不覆盖已有业务。</li><li>（2 分）unit 使用 User=debian、正确工作目录和绝对路径，WantedBy=multi-user.target，并通过语法验证。</li><li>（2 分）is-active=active、is-enabled=enabled，ss 显示对外监听，firewalld 运行时和永久规则均放行 18080/tcp。</li><li>（2 分）本机及宿主机 curl 返回 quiz-web OK；完成后安全清理测试配置，不修改 SSH。</li></ol></div>",
+      "answerHtml": "<div class=\"step\"><div class=\"step-title\">① 现场取证与根因定位</div><pre>ssh debian\nss -ltnp 'sport = :18080'\nsystemctl cat quiz-web.service --no-pager\nsystemctl is-active firewalld\nsudo firewall-cmd --list-all\nip -brief -4 address</pre><p>若端口或 unit 已存在，先查归属，不得覆盖。前台临时进程不受 systemd 生命周期管理，是断连后消失、重启后不恢复的核心原因。</p></div>\n          <div class=\"step repair\"><div class=\"step-title\">② 快照保护与安全修复</div><p><strong>再次确认已创建虚拟机快照。</strong>确认没有同名服务和端口冲突后才继续。</p><pre>sudo tee /etc/systemd/system/quiz-web.service &gt;/dev/null &lt;&lt;'EOF'\n[Unit]\nDescription=Quiz static web lab\nAfter=network-online.target\nWants=network-online.target\n\n[Service]\nType=simple\nUser=debian\nGroup=debian\nWorkingDirectory=/home/debian/lab/qt068081/web\nExecStart=/usr/bin/python3 -m http.server 18080 --bind 0.0.0.0\n\n[Install]\nWantedBy=multi-user.target\nEOF\nsudo systemd-analyze verify /etc/systemd/system/quiz-web.service\nsudo systemctl daemon-reload\nsudo systemctl enable --now quiz-web\nsudo firewall-cmd --permanent --add-port=18080/tcp\nsudo firewall-cmd --reload</pre><p>Python 仅用于课程实验，不是生产 Web 服务器推荐方案。</p></div>\n          <div class=\"step\"><div class=\"step-title\">③ 效果验证、清理与历史对比</div><pre>systemctl is-active quiz-web\nsystemctl is-enabled quiz-web\nsystemctl status quiz-web --no-pager -l\njournalctl -u quiz-web -b -n 30 --no-pager\nss -ltnp 'sport = :18080'\nsudo firewall-cmd --query-port=18080/tcp\nsudo firewall-cmd --permanent --query-port=18080/tcp\ncurl -fsS http://127.0.0.1:18080/</pre><p>在宿主机执行 <code>curl -fsS http://192.168.173.129:18080/</code>。通过后清理：</p><pre>sudo systemctl disable --now quiz-web\nsudo firewall-cmd --permanent --remove-port=18080/tcp\nsudo firewall-cmd --reload\nsudo rm /etc/systemd/system/quiz-web.service\nsudo systemctl daemon-reload\nrm -f ~/lab/qt068081/web/index.html\nrmdir ~/lab/qt068081/web</pre></div>",
+      "legacy": "service、chkconfig、netstat、iptables 是旧教程写法，仅作了解。本机已有 firewalld 就用 firewall-cmd 保持同一管理面；其他 Debian 可按标准使用 nftables/ufw，禁止混写。",
+      "copyAnswer": "取证：ss 查 18080、systemctl cat 查同名 unit、firewalld 状态与 list-all、ip 地址。\n修复：快照后创建 quiz-web.service，User/Group=debian，WorkingDirectory 正确，ExecStart 绑定 0.0.0.0:18080，WantedBy=multi-user.target；verify、daemon-reload、enable --now；permanent 放行并 reload。\n验证：is-active/is-enabled、status、journalctl、ss、运行时/permanent 防火墙、宿主机与本机 curl；清理测试规则和 unit。\n自评：取证 2、unit 2、状态规则 2、验证清理 2。"
+    },
+    {
+      "id": "q19",
+      "type": "practical",
+      "points": 8,
+      "source": "生产延伸扩展: 父子进程、STAT=Z 与 wait/waitpid 回收",
+      "chapter": "关联 069–072、078",
+      "title": "实操三：定位僵尸父进程并完成安全回收",
+      "scenario": "<div class=\"scenario\"><p>下面脚本让子进程立即退出，而父进程暂停且不调用 <code>wait()</code>。请找出僵尸 PID、父 PID、状态与 RSS，解释为什么 TERM/KILL 子 PID 无效，再通过父进程完成清理。</p></div>\n          <details class=\"setup\"><summary>展开：初始化僵尸进程实验</summary><pre>ssh debian\nmkdir -p ~/lab/qt068081/zombie\ncat &gt; ~/lab/qt068081/zombie/zombie_parent.py &lt;&lt;'PY'\nimport os, signal\nchild = os.fork()\nif child == 0:\n    os._exit(0)\nprint(f\"PARENT_PID={os.getpid()} CHILD_PID={child}\", flush=True)\nsignal.pause()\nPY\npython3 ~/lab/qt068081/zombie/zombie_parent.py &gt; ~/lab/qt068081/zombie/parent.info 2&gt;&amp;1 &amp;\necho $! &gt; ~/lab/qt068081/zombie/launcher.pid\nsleep 1\ncat ~/lab/qt068081/zombie/parent.info</pre></details>\n          <div class=\"task-box\"><strong>8 分验收项</strong><ol><li>（2 分）用 ps、pstree 和 /proc/PID/status 交叉确认 Z 与 PPID。</li><li>（2 分）说明僵尸已退出，保留的是待回收退出状态，不是仍可被信号杀死的运行程序。</li><li>（2 分）实验中先 TERM 父进程并验证父子条目消失；生产中提出 wait/waitpid 或 SIGCHLD 根治方案。</li><li>（2 分）只清理本实验父进程和文件，不批量处理其他 Z 条目。</li></ol></div>",
+      "answerHtml": "<div class=\"step\"><div class=\"step-title\">① 现场取证与根因定位</div><pre>cd ~/lab/qt068081/zombie\ncat parent.info\nparent=$(sed -n 's/.*PARENT_PID=\\([0-9]*\\).*/\\1/p' parent.info)\nchild=$(sed -n 's/.*CHILD_PID=\\([0-9]*\\).*/\\1/p' parent.info)\nps -o pid,ppid,stat,rss,wchan:24,args -p \"$parent\",\"$child\"\npstree -ap \"$parent\"\ngrep -E '^(Name|State|PPid):' /proc/\"$child\"/status</pre><p>Debian 12 实测示例（你的 PID 会不同）：</p><pre>    PID    PPID STAT   RSS WCHAN                    COMMAND\n  12725   12722 S     9088 do_sys_pause             python3 /home/debian/lab/qt068081/zombie-check/zombie_parent.py\n  12727   12725 Z        0 -                        [python3] &lt;defunct&gt;</pre><p>Z 表示子进程已退出，父进程尚未回收退出状态。对子 PID 再发信号不会替父进程执行回收。</p></div>\n          <div class=\"step repair\"><div class=\"step-title\">② 快照保护与安全修复</div><p>本题仅终止实验父 PID，不涉及系统服务，无需快照。真实生产父进程不能直接照抄。</p><pre>kill -TERM \"$parent\"\nfor i in {1..10}; do\n  [ ! -e \"/proc/$parent/status\" ] &amp;&amp; break\n  sleep 1\ndone\nif [ -e \"/proc/$parent/status\" ]; then\n  ps -o pid,ppid,stat,args -p \"$parent\"\n  kill -KILL \"$parent\"   # 仅限本实验且确认父 PID 后\nfi</pre><p>父进程退出后，孤儿子进程由 PID 1 或合适的 subreaper 收养并回收。生产根治是修复 wait()/waitpid()、SIGCHLD 或监管逻辑。</p></div>\n          <div class=\"step\"><div class=\"step-title\">③ 效果验证、清理与历史对比</div><pre>ps -o pid,ppid,stat,args -p \"$parent\",\"$child\" || true\n[ ! -e \"/proc/$child/status\" ] &amp;&amp; echo '本子进程已被回收'\ncd ~\nrm -f ~/lab/qt068081/zombie/{zombie_parent.py,parent.info,launcher.pid}\nrmdir ~/lab/qt068081/zombie\nrmdir ~/lab/qt068081 2&gt;/dev/null || true</pre></div>",
+      "legacy": "“僵尸仍占着应用堆内存、定期 kill -9 清理”不准确。僵尸通常 RSS 为 0，主要遗留内核任务/PID 与退出状态；大量僵尸仍可能耗尽 PID 资源。",
+      "copyAnswer": "取证：parent.info 取 PID；ps 看 Z/PPID/RSS/wchan；pstree；grep Name/State/PPid /proc/$child/status。\n修复：僵尸已退出，信号子 PID 无效；实验中 TERM 父 PID，超时后仅实验可 KILL；由 PID 1/subreaper 回收。生产修 wait/waitpid/SIGCHLD。\n验证：父子条目消失，只清理本实验文件。\n自评：交叉证据 2、原理 2、回收与根治 2、安全清理 2。"
+    },
+    {
+      "id": "q20",
+      "type": "practical",
+      "points": 8,
+      "source": "生产延伸扩展: systemd drop-in、资源边界与受控自动重启",
+      "chapter": "关联 073–079",
+      "title": "实操四：为崩溃 worker 配置重启退避、频率上限和 MemoryMax",
+      "scenario": "<div class=\"scenario\"><p>下面测试 worker 启动后以 42 退出。先确认失败证据，再通过 drop-in 配置 <code>Restart=on-failure</code>、2 秒退避、30 秒内最多 3 次启动及 <code>MemoryMax=128M</code>。观察受控失败后，把脚本修为稳定运行并恢复服务。只允许操作本测试 unit。</p></div>\n          <details class=\"setup\"><summary>展开：初始化会失败的测试 unit</summary><pre>ssh debian\nmkdir -p ~/lab/qt068081/worker\ncat &gt; ~/lab/qt068081/worker/worker.sh &lt;&lt;'SH'\n#!/bin/sh\nprintf 'start pid=%s time=%s\\n' \"$$\" \"$(date)\" &gt;&gt; /home/debian/lab/qt068081/worker/attempts.log\nexit 42\nSH\nchmod +x ~/lab/qt068081/worker/worker.sh\nsudo tee /etc/systemd/system/quiz-worker.service &gt;/dev/null &lt;&lt;'EOF'\n[Unit]\nDescription=Quiz worker restart lab\n\n[Service]\nType=simple\nUser=debian\nGroup=debian\nExecStart=/home/debian/lab/qt068081/worker/worker.sh\nRestart=no\n\n[Install]\nWantedBy=multi-user.target\nEOF\nsudo systemctl daemon-reload\nsudo systemctl start quiz-worker</pre></details>\n          <div class=\"task-box\"><strong>8 分验收项</strong><ol><li>（2 分）配置前用 status、journalctl、show 和 attempts.log 确认退出 42 与初始 Restart/MemoryMax 状态。</li><li>（2 分）drop-in 的 [Service] 含 Restart/RestartSec/MemoryMax，[Unit] 含 StartLimitIntervalSec/StartLimitBurst，且通过 verify。</li><li>（2 分）观察受控失败和 NRestarts 后修复脚本，reset-failed、重启，确认 active 且 MemoryMax=128M 生效。</li><li>（2 分）停止并删除测试 unit/drop-in/脚本，daemon-reload，不影响其他服务。</li></ol></div>",
+      "answerHtml": "<div class=\"step\"><div class=\"step-title\">① 现场取证与根因定位</div><pre>systemctl status quiz-worker --no-pager -l || true\njournalctl -u quiz-worker -b -n 50 --no-pager\nsystemctl show quiz-worker -p ActiveState -p SubState -p Result -p NRestarts -p Restart -p MemoryMax\ncat ~/lab/qt068081/worker/attempts.log\nsystemctl cat quiz-worker --no-pager</pre><p>先证明脚本以 42 退出，并记录初始配置。NRestarts 增加只说明发生重启，不等于业务恢复。</p></div>\n          <div class=\"step repair\"><div class=\"step-title\">② 安全修复：drop-in 与受控失败观察</div><p>本题只创建专用测试 unit，不修改 SSH、防火墙、全局内核参数或真实服务，无需系统快照。</p><pre>sudo mkdir -p /etc/systemd/system/quiz-worker.service.d\nsudo tee /etc/systemd/system/quiz-worker.service.d/override.conf &gt;/dev/null &lt;&lt;'EOF'\n[Unit]\nStartLimitIntervalSec=30\nStartLimitBurst=3\n\n[Service]\nRestart=on-failure\nRestartSec=2\nMemoryMax=128M\nEOF\nsudo systemctl daemon-reload\nsudo systemd-analyze verify /etc/systemd/system/quiz-worker.service\nsudo systemctl restart quiz-worker\nsleep 8\nsystemctl status quiz-worker --no-pager -l || true\nsystemctl show quiz-worker -p ActiveState -p SubState -p Result -p NRestarts -p MemoryMax\njournalctl -u quiz-worker -b -n 60 --no-pager</pre><p>StartLimitIntervalSec/StartLimitBurst 位于 [Unit]；Restart/RestartSec/MemoryMax 位于 [Service]。达到频率上限后服务保持 failed，避免无限快速重启。</p></div>\n          <div class=\"step\"><div class=\"step-title\">③ 修复根因、效果验证与清理</div><pre>cat &gt; ~/lab/qt068081/worker/worker.sh &lt;&lt;'SH'\n#!/bin/sh\nexec /bin/sleep 600\nSH\nchmod +x ~/lab/qt068081/worker/worker.sh\nsudo systemctl reset-failed quiz-worker\nsudo systemctl restart quiz-worker\nsystemctl is-active quiz-worker\nsystemctl show quiz-worker -p MainPID -p ActiveState -p SubState -p NRestarts -p MemoryMax -p MemoryCurrent\npid=$(systemctl show quiz-worker -p MainPID --value)\nkill -0 \"$pid\" &amp;&amp; echo '测试主进程存活'</pre><p>确认 active 只是第一层；MemoryMax、MemoryCurrent、日志和主进程存活共同验证。随后清理：</p><pre>sudo systemctl stop quiz-worker\nsudo rm /etc/systemd/system/quiz-worker.service.d/override.conf\nsudo rmdir /etc/systemd/system/quiz-worker.service.d\nsudo rm /etc/systemd/system/quiz-worker.service\nsudo systemctl daemon-reload\nsudo systemctl reset-failed quiz-worker 2&gt;/dev/null || true\nrm -f ~/lab/qt068081/worker/{worker.sh,attempts.log}\nrmdir ~/lab/qt068081/worker\nrmdir ~/lab/qt068081 2&gt;/dev/null || true</pre></div>",
+      "legacy": "老旧 while true 循环或 Restart=always 无脑拉起会掩盖故障。现代 systemd 应组合日志、退出原因、退避、频率上限和 cgroup 资源边界；MemoryMax 不是修复泄漏的替代品。",
+      "copyAnswer": "取证：status、journalctl、show ActiveState/SubState/Result/NRestarts/Restart/MemoryMax、attempts.log、systemctl cat。\n配置：drop-in [Unit] StartLimitIntervalSec=30、StartLimitBurst=3；[Service] Restart=on-failure、RestartSec=2、MemoryMax=128M；daemon-reload、verify、restart 并观察受控失败。\n恢复：脚本改 exec sleep 600，reset-failed、restart；查 active、MainPID、NRestarts、MemoryMax/MemoryCurrent、kill -0。\n清理：停止并逐个删除 override、目录、unit、脚本，daemon-reload。\n自评：取证 2、drop-in 2、恢复验证 2、清理 2。"
+    }
+  ]
+}

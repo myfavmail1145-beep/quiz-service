@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.git/
+.github/
+data/
+run/
+tests/
+.env
+*.db
+*.db-*

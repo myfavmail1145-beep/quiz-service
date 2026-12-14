@@ -1,0 +1,18 @@
+services:
+  quiz:
+    image: ghcr.io/myfavmail1145-beep/quiz-service:latest
+    pull_policy: always
+    container_name: quiz-service
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8765
+      QUIZ_DB_PATH: /app/data/quizzes.db
+    ports:
+      - "${QUIZ_BIND:-0.0.0.0}:${QUIZ_PORT:-8765}:8765"
+    volumes:
+      - quiz-data:/app/data
+
+volumes:
+  quiz-data:
+    name: quiz-service-data

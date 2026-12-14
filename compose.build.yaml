@@ -1,0 +1,21 @@
+# 本地开发/自构建用，不动 GHCR 镜像
+services:
+  quiz:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: quiz-service:local
+    container_name: quiz-service
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8765
+      QUIZ_DB_PATH: /app/data/quizzes.db
+    ports:
+      - "${QUIZ_BIND:-0.0.0.0}:${QUIZ_PORT:-8765}:8765"
+    volumes:
+      - quiz-data:/app/data
+
+volumes:
+  quiz-data:
+    name: quiz-service-data
