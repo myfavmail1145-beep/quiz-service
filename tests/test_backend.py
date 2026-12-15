@@ -69,6 +69,20 @@ class QuizBackendTest(unittest.TestCase):
         self.assertIn("systemctl enable --now quiz-web.service", accepted)
         self.assertIn("enable --now", accepted)
 
+    def test_ss_option_order_and_full_command_are_accepted(self):
+        q11 = next(q for q in self.payload["questions"] if q["id"] == "q11")
+        accepted = q11["blanks"][0]["accepted"]
+        self.assertIn("-tlpn", accepted)
+        self.assertIn("ss -tlpn 'sport = :18080'", accepted)
+        self.assertIn("sudo ss -ltnp 'sport = :18080'", accepted)
+
+    def test_incomplete_process_and_journal_answers_are_not_accepted(self):
+        q9 = next(q for q in self.payload["questions"] if q["id"] == "q9")
+        q12 = next(q for q in self.payload["questions"] if q["id"] == "q12")
+        self.assertNotIn("ps -aux", q9["blanks"][0]["accepted"])
+        self.assertNotIn("journalctl -u quiz-worker", q12["blanks"][0]["accepted"])
+        self.assertNotIn("journalctl -k", q12["blanks"][1]["accepted"])
+
     def test_bad_zip_and_missing_quiz(self):
         with self.assertRaises(QuizError):
             load_quiz_zip(b"not a zip")

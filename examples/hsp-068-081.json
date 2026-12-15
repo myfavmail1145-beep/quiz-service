@@ -205,7 +205,7 @@
             "ps -e -f"
           ],
           "answer": "ps -ef",
-          "why": "-e 显示所有进程，-f 使用全格式输出。"
+          "why": "-e 显示所有进程，-f 使用全格式输出并能直接看到 PPID；ps -aux 默认不含 PPID，不符合本题追踪父进程列的要求。"
         },
         {
           "label": "空 2：父进程 ID 的列名",
@@ -251,20 +251,30 @@
       "source": "课堂笔记: notes_hsp_01_67.md",
       "chapter": "080 网络状态监控（现代 ss）",
       "title": "填空：只查看指定 TCP 监听端口及进程",
-      "scenario": "<div class=\"scenario\"><p>外部无法访问 18080，你需要查看 TCP 监听、数字端口及对应进程。补全现代命令的选项部分：</p><pre>ss [在此填写] 'sport = :18080'</pre></div>",
+      "scenario": "<div class=\"scenario\"><p>外部无法访问 18080，你需要查看 TCP 监听、数字端口及对应进程。可只填写选项，也可输入完整命令：</p><pre>ss [在此填写] 'sport = :18080'</pre></div>",
       "blanks": [
         {
-          "label": "空 1：ss 选项",
-          "placeholder": "监听 + TCP + 数字 + 进程",
+          "label": "空 1：ss 选项，或完整命令",
+          "placeholder": "-ltnp、-tlpn 或完整 ss 命令",
           "accepted": [
             "-ltnp",
             "-lntp",
+            "-tlpn",
+            "-plnt",
+            "-pnlt",
             "-ltn -p",
             "-lnt -p",
-            "-l -t -n -p"
+            "-l -t -n -p",
+            "ss -tlpn 'sport = :18080'",
+            "ss -ltnp 'sport = :18080'",
+            "ss -lntp 'sport = :18080'",
+            "ss -tlpn \"sport = :18080\"",
+            "ss -ltnp \"sport = :18080\"",
+            "sudo ss -tlpn 'sport = :18080'",
+            "sudo ss -ltnp 'sport = :18080'"
           ],
           "answer": "-ltnp",
-          "why": "-l 监听、-t TCP、-n 数字地址/端口、-p 进程。"
+          "why": "-l 监听、-t TCP、-n 数字地址/端口、-p 进程；短选项顺序可交换，完整 ss 命令及 sudo 写法也正确。"
         }
       ],
       "legacy": "这些选项组合均已验证可执行。老旧 netstat -anp 仅作历史对比；普通用户对其他用户的进程可能看不到完整 PID 信息，需要再用 sudo。"
@@ -289,7 +299,7 @@
             "journalctl -u quiz-worker --no-pager -b"
           ],
           "answer": "journalctl -u quiz-worker -b --no-pager",
-          "why": "-u 按 unit 过滤，-b 限定本次启动。"
+          "why": "-u 按 unit 过滤，-b 限定本次启动；省略 -b 会包含以往启动的日志，不符合本题范围。"
         },
         {
           "label": "空 2：内核日志",
@@ -302,7 +312,7 @@
             "journalctl -k --no-pager -b"
           ],
           "answer": "journalctl -k -b --no-pager",
-          "why": "-k 只看内核消息，可再结合 OOM 关键词检索。"
+          "why": "-k 只看内核消息，可再结合 OOM 关键词检索；-b 同样不能省略，否则不限定本次启动。"
         }
       ],
       "legacy": "应用日志和内核日志要交叉验证；只看到进程消失不能直接宣布 OOM。可加 -n 100 限制行数，生产上避免无边界刷日志。"
