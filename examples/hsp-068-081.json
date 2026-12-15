@@ -226,16 +226,20 @@
       "source": "课堂笔记: notes_hsp_01_67.md",
       "chapter": "076 systemctl 启停与自启",
       "title": "填空：一条命令同时恢复当前服务和开机自启",
-      "scenario": "<div class=\"scenario\"><p>已确认 <code>quiz-web.service</code> 配置正确，但当前 inactive、disabled。补全命令，使其<strong>立即启动并设置开机自启</strong>：</p><pre>sudo systemctl [在此填写] quiz-web</pre></div>",
+      "scenario": "<div class=\"scenario\"><p>已确认 <code>quiz-web.service</code> 配置正确，但当前 inactive、disabled。补全命令，使其<strong>立即启动并设置开机自启</strong>。可只填写空缺部分，也可输入完整命令：</p><pre>sudo systemctl [在此填写] quiz-web</pre></div>",
       "blanks": [
         {
-          "label": "空 1：systemctl 子命令与选项",
-          "placeholder": "子命令 + 选项",
+          "label": "空 1：systemctl 子命令与选项，或完整命令",
+          "placeholder": "enable --now 或完整 systemctl 命令",
           "accepted": [
-            "enable --now"
+            "enable --now",
+            "systemctl enable --now quiz-web",
+            "systemctl enable --now quiz-web.service",
+            "sudo systemctl enable --now quiz-web",
+            "sudo systemctl enable --now quiz-web.service"
           ],
           "answer": "enable --now",
-          "why": "enable 设置自启，--now 同时立即启动。"
+          "why": "enable 设置自启，--now 同时立即启动；完整 systemctl 命令、带 sudo 及 .service 后缀的写法也正确。"
         }
       ],
       "legacy": "单独的 start 只处理当前状态，单独的 enable 只处理启动配置；不要用 reboot 代替服务级操作。"

@@ -4,16 +4,14 @@
 
 ## 从 GitHub 部署（外部机器只需一个 Compose）
 
-仓库 `myfavmail1145-beep/quiz-service`（私有）。每次 push 到 `main` 或打 `v*` tag，GitHub Actions 会自动构建并推送多架构镜像到 GHCR：`ghcr.io/myfavmail1145-beep/quiz-service:latest`。
+仓库 `myfavmail1145-beep/quiz-service`（公开）。每次 push 到 `main` 或打 `v*` tag，GitHub Actions 会自动构建并推送多架构镜像到 GHCR：`ghcr.io/myfavmail1145-beep/quiz-service:latest`。镜像包同样公开，外部机器无需 GHCR 登录即可拉取。
 
 在外部机器上：
 
 ```bash
 mkdir -p /opt/quiz-service && cd /opt/quiz-service
 cp .env.example .env            # 可选：改 QUIZ_BIND / QUIZ_PORT
-# 私有镜像需要登录一次 GHCR（令牌需 read:packages 权限）
-echo "$GITHUB_TOKEN" | docker login ghcr.io -u 你的GitHub用户名 --password-stdin
-docker compose up -d           # 直接拉取预构建镜像，无需现场 build
+docker compose up -d           # 直接拉取公开的预构建镜像，无需登录或现场 build
 ```
 
 访问 `http://外部主机IP:8765`。确认防火墙只对可信来源放行 8765，或在该服务前面加一层带认证的反向代理/HTTPS；不要在公网直接裸暴露。

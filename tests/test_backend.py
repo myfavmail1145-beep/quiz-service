@@ -62,6 +62,13 @@ class QuizBackendTest(unittest.TestCase):
         with self.assertRaises(QuizError):
             validate_payload(bad)
 
+    def test_full_systemctl_answer_is_accepted(self):
+        q10 = next(q for q in self.payload["questions"] if q["id"] == "q10")
+        accepted = q10["blanks"][0]["accepted"]
+        self.assertIn("sudo systemctl enable --now quiz-web", accepted)
+        self.assertIn("systemctl enable --now quiz-web.service", accepted)
+        self.assertIn("enable --now", accepted)
+
     def test_bad_zip_and_missing_quiz(self):
         with self.assertRaises(QuizError):
             load_quiz_zip(b"not a zip")
