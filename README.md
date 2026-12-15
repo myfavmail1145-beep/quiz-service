@@ -56,6 +56,7 @@ ZIP 限制 12 MiB，根目录必须有 `quiz.json`（不超过 8 MiB），服务
 示例：
 
 - `examples/hsp-068-081.zip`：当前 20 题完整试卷，可在首页直接下载。
+- `examples/hsp-068-081-v2.zip`：同范围重排版，14 道核心题只考笔记讲过的内容，6 道为扩展。
 - `examples/hsp-068-081.json`：同一份 ZIP 的展开 JSON，可作为新题库字段参考。
 
 ## quiz.json 格式
@@ -68,11 +69,13 @@ ZIP 限制 12 MiB，根目录必须有 `quiz.json`（不超过 8 MiB），服务
   "title": "试卷标题",
   "description": "说明文字",
   "source_range": "笔记范围",
+  "videos": [{"title": "视频标题", "url": "https://www.bilibili.com/video/BV..."}],
   "questions": []
 }
 ```
 
 - `id`：小写字母、数字、横线、下划线，且在题库中唯一标识这一套题。
+- `videos`（可选）：只写纯文字的标题和网址，模板会在页面最顶层生成“开始前先看”清单；不填则不显示。
 - `questions`：1–200 道题，每题 `id` 不重复。
 - 每题公共字段：`id`、`type`、`points`、`title`、`scenario`、`source`、`chapter`、`legacy`。
 - `type=choice`：4 个 `options`、0–3 的 `answer`、4 条 `reasons`。

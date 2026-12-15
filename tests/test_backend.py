@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import tempfile
 import unittest
 import zipfile
@@ -82,6 +83,30 @@ class QuizBackendTest(unittest.TestCase):
         self.assertNotIn("ps -aux", q9["blanks"][0]["accepted"])
         self.assertNotIn("journalctl -u quiz-worker", q12["blanks"][0]["accepted"])
         self.assertNotIn("journalctl -k", q12["blanks"][1]["accepted"])
+
+    def test_v2_core_questions_stay_within_notes(self):
+        """核心题（legacy 提示除外）不得出现笔记 068-081 没讲过的命令。"""
+        payload = load_quiz_zip((ROOT / "examples" / "hsp-068-081-v2.zip").read_bytes())
+        questions = payload["questions"]
+        core = [q for q in questions if q["source"].startswith("课堂笔记")]
+        self.assertEqual((len(core), len(questions) - len(core)), (14, 6))
+        self.assertEqual(sum(q["points"] for q in questions), 100)
+        untaught = re.compile(r"\bss -|journalctl|enable --now|daemon-reload|top -b|is-active|nproc|"
+                              r"SIGTERM|SIGKILL|kill -TERM|systemd-analyze|MemoryMax|systemctl cat|wchan|pgrep|ps -o")
+        for q in core:
+            text = json.dumps({k: v for k, v in q.items() if k != "legacy"}, ensure_ascii=False)
+            self.assertIsNone(untaught.search(text), q["id"])
+
+    def test_videos_are_plain_text(self):
+        payload = load_quiz_zip((ROOT / "examples" / "hsp-068-081-v2.zip").read_bytes())
+        self.assertEqual(len(payload["videos"]), 7)
+        self.assertTrue(all(set(v) == {"title", "url"} and "<" not in v["title"] for v in payload["videos"]))
+        self.assertEqual(self.payload["videos"], [])
+        for url in ("javascript:alert(1)", "//x.com", 'https://x.com/" onclick', ""):
+            bad = copy.deepcopy(self.payload)
+            bad["videos"] = [{"title": "x", "url": url}]
+            with self.assertRaises(QuizError):
+                validate_payload(bad)
 
     def test_bad_zip_and_missing_quiz(self):
         with self.assertRaises(QuizError):

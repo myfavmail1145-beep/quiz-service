@@ -166,10 +166,15 @@ class Handler(BaseHTTPRequestHandler):
         chips.append(f'<span class="chip">满分<strong>{format_points(total_points)}</strong></span>')
         if payload["source_range"]:
             chips.append(f'<span class="chip">范围<strong>{html.escape(payload["source_range"])}</strong></span>')
+        videos = "".join(
+            f'<li><a href="{html.escape(v["url"])}" target="_blank" rel="noopener">{html.escape(v["title"])}</a></li>'
+            for v in payload.get("videos", [])
+        )
         replacements = {
             "__QUIZ_TITLE__": html.escape(f'{payload["title"]} · 题库服务'),
             "__QUIZ_HEADING__": html.escape(payload["title"]),
             "__QUIZ_DESCRIPTION__": html.escape(payload["description"]),
+            "__QUIZ_VIDEOS__": f'<aside class="watch-first wrap"><strong>开始前先看</strong><ul>{videos}</ul></aside>' if videos else "",
             "__QUIZ_META__": "".join(chips),
             "__QUESTION_COUNT__": str(len(questions)),
             "__QUIZ_FOOTER__": html.escape(f'{payload["source_range"]} · 通用题库服务'),

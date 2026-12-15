@@ -16,6 +16,7 @@ MAX_STATE_BYTES = 2 * 1024 * 1024
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 QUESTION_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
 UNSAFE_HTML_RE = re.compile(r"<\s*(?:script|iframe|object|embed)\b|\son[a-z]+\s*=|javascript\s*:", re.I)
+VIDEO_URL_RE = re.compile(r"^https?://[^\s<>\"']+$")
 QUESTION_TYPES = {"choice", "fill", "short", "practical"}
 
 
@@ -135,11 +136,24 @@ def validate_payload(payload: Any) -> dict[str, Any]:
         else:
             require_text(question.get("answerHtml"), f"{qid}.answerHtml")
             require_text(question.get("copyAnswer"), f"{qid}.copyAnswer")
+    videos = payload.get("videos", [])
+    if not isinstance(videos, list) or len(videos) > 50:
+        raise QuizError("videos 必须是数组，最多 50 条")
+    clean_videos = []
+    for index, video in enumerate(videos, 1):
+        if not isinstance(video, dict):
+            raise QuizError(f"第 {index} 个视频不是对象")
+        video_title = require_text(video.get("title"), f"第 {index} 个视频 title", 200)
+        url = require_text(video.get("url"), f"第 {index} 个视频 url", 1000)
+        if not VIDEO_URL_RE.fullmatch(url):
+            raise QuizError(f"第 {index} 个视频 url 必须以 http:// 或 https:// 开头")
+        clean_videos.append({"title": video_title, "url": url})
     normalized = {
         "id": quiz_id,
         "title": title,
         "description": description,
         "source_range": source_range,
+        "videos": clean_videos,
         "questions": questions,
     }
     check_safe_html(normalized)
